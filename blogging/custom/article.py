@@ -1,98 +1,142 @@
 from blogging import tag_lib
-from django.db import models
 from blogging.models import *
 from django import forms
 from blogging.forms import *
-from ckeditor.widgets import CKEditorWidget
-from taggit.forms import * 
+from ckeditor_uploader.widgets import CKEditorUploadingWidget
+import json
 from django.db.models import Q 
-from mptt.forms import TreeNodeChoiceField 
+from mptt.forms import TreeNodeChoiceField
+from taggit.models import Tag
+import blogging
+
 """
 This is auto generated script file.
 It defined the wrapper class for specified content type.
 """
-class Article(models.Model):
+
+class ArticleForm(forms.Form):
+	Body =  forms.CharField(widget = CKEditorUploadingWidget(config_name='author'))
+	title = forms.CharField(max_length = 100)
+	tags = Select2ChoiceField(queryset=Tag.objects.filter())
+	section = TreeNodeChoiceField(queryset=BlogParent.objects.all().filter(~Q(title="Orphan"),Q(children=None)),required=True,empty_label=None, label = "Select Section" )
+	pid_count = forms.IntegerField(required=False)
+	def __init__(self,action, *args, **kwargs):
+		instance = kwargs.pop('instance', None)
+		if instance:
+			json_data = json.loads(instance.data)
+			kwargs.update(initial={
+						# 'field': 'value'
+						'title': instance.title,
+						'section': instance.section,
+						'Body': json_data['Body'],
+						'pid_count': json_data['pid_count'],
+						'tags':  instance.tags.all()
+				})
+		super(ArticleForm, self).__init__(*args, **kwargs)
+		
+# 		if instance and instance.id is None:
+# 			print "LOGS: adding None in queryset"
+# 			self.fields['tags'].queryset = Tag.objects.none()
+# 		else:
+# 			print "LOGS: adding tags in queryset"
+# 			self.fields['tags'].queryset = Tag.objects.filter(id__in=[x.id for x in instance.tags.all()])
+
+	
+	def save(self,post,commit=False):
+		post.pop('section')
+		post.pop('tags')
+		post.pop('title')
+		post.pop('csrfmiddlewaretoken')
+		post.pop('submit')
+
+		if commit == False:
+			for k,v in post.iteritems():
+				if str(k) == 'pid_count' :
+					post['pid_count'] = self.cleaned_data["pid_count"]
+				else:
+					post[k] = str(v.encode('utf-8'))
+			return json.dumps(post.dict())
+		
+		print "LOGS: Going to insert id's"
+		for k,v in post.iteritems():
+			if str(k) != 'pid_count' :
+				tmp = {}
+				tmp = tag_lib.insert_tag_id(str(v.encode('utf-8')),self.cleaned_data["pid_count"])
+				post[k] = tmp['content']
+				post['pid_count'] = tmp['pid_count']
+			
+		return json.dumps(post.dict())	
+
+
+from django.db import models
+class ArticleModel(blogging.models.BlogContent):
 	Body = models.TextField()
-	Tagline = models.CharField(max_length=100)
-	title = models.CharField(max_length=100)
-	pid_count = models.IntegerField()
-	Summary = models.TextField()
-	tag_list = [  { 'name':'Body_tag' , 'type' :'TextField'} , { 'name':'Tagline_tag' , 'type' :'CharField'} , { 'name':'title_tag' , 'type' :'CharField'} , { 'name':'pid_count_tag' , 'type' :'IntegerField'} , { 'name':'Summary_tag' , 'type' :'TextField'} ,]
+	pid_count = models.PositiveIntegerField(blank=True)
+	
+	def __init__(self, *args, **kwargs):
+		if 'Body' in kwargs:
+			body = kwargs.pop('Body')
+		else:
+			body = None
+		if 'pid_count' in kwargs:
+			pid_count = kwargs.pop('pid_count')
+		else:
+			pid_count = None
+		super(ArticleModel, self).__init__(*args, **kwargs)
+		delattr(self, 'data')
+		self.Body = body
+		self.pid_count = pid_count
+		
+	
+	def save(self, *args, **kwargs):
+		if self.id is not None:
+			article = blogging.models.BlogContent.objects.get(id=self.id)
+		else:		
+			article = blogging.models.BlogContent()
+		article.title = self.title
+		article.section = self.section
+		article.tags = self.tags
+		article.author_id = self.author_id
+		article.slug = self.slug
+		
+		article.content_type = BlogContentType.objects.filter(content_type=__name__.split('.')[-1])[0]
+		
+		post_content = {}
+		
+		post_content['pid_count'] = self.pid_count
+		
+		fields = kwargs.pop('fields')
+		
+		for field in fields:
+			post_content[field] = getattr(self,field).encode('utf-8')
+				
+		article.data = json.dumps(post_content)
+		article.save()
+		
+		return article
+		
+	
+from rest_framework import serializers
+from django.template.defaultfilters import slugify
 
-	def __str__(self):
-		return "Article"
-
-	def render_to_template(self,db_object):
-		for tag_name in self.tag_list:
-			current_field = tag_lib.get_field_name_from_tag(str(tag_name['name']))
-			result_field = tag_lib.parse_content(db_object,tag_name)
-			if current_field == 'Body' : 
-				self.Body = result_field 
-
-			if current_field == 'Tagline' : 
-				self.Tagline = result_field 
-
-			if current_field == 'title' : 
-				self.title = result_field 
-
-			if current_field == 'pid_count' : 
-				self.pid_count = int(result_field) 
-
-			if current_field == 'Summary' : 
-				self.Summary = result_field 
-
-	def render_to_db(self,db_object):
-		temp_data = ""
-		for tag_name in self.tag_list:
-			current_field = tag_lib.get_field_name_from_tag(str(tag_name['name']))
-			tag_start = "%% " + str(tag_name["name"]) + " %% " 
-			tag_end = "%% endtag " + str(tag_name["name"]) + " %%"
-			if current_field == 'Body' : 
-				temp_dict = tag_lib.insert_tag_id(self.Body, self.pid_count)
-				self.Body = str(temp_dict['content'])
-				self.pid_count = int(temp_dict['pid_count'])
-				tagged_field = tag_start + self.Body + tag_end 
-				temp_data += tagged_field 
-
-			if current_field == 'Tagline' : 
-				temp_dict = tag_lib.insert_tag_id(self.Tagline, self.pid_count)
-				self.Tagline = str(temp_dict['content'])
-				self.pid_count = int(temp_dict['pid_count'])
-				tagged_field = tag_start + self.Tagline + tag_end 
-				temp_data += tagged_field 
-
-			if current_field == 'title' : 
-				tagged_field = tag_start + self.title + tag_end 
-				db_object.title = self.title 
-
-			if current_field == 'Summary' : 
-				temp_dict = tag_lib.insert_tag_id(self.Summary, self.pid_count)
-				self.Summary = str(temp_dict['content'])
-				self.pid_count = int(temp_dict['pid_count'])
-				tagged_field = tag_start + self.Summary + tag_end 
-				temp_data += tagged_field 
-
-		tagged_field = ' %% pid_count_tag %% ' + str(self.pid_count) + '%% endtag pid_count_tag %%'
-		temp_data += tagged_field
-		db_object.data = temp_data
-
-class ArticleForm(forms.ModelForm):
-	Body =  forms.CharField(widget = CKEditorWidget())
-	Tagline =  forms.CharField()
-	Summary =  forms.CharField(widget = CKEditorWidget())
-	section = forms.ModelChoiceField(
-queryset=BlogParent.objects.all().filter(~Q(title="Orphan"),~Q(title="Blog"),children=None,),
-empty_label=None,
-required = True,
-label = "Select Parent")
-	tags = TagField(help_text= "comma seperated fields for tags")
+class ArticleSerializer(serializers.ModelSerializer):
+	id = serializers.IntegerField(label='ID', read_only=False)
+	
 	class Meta:
-		model = Article
-		exclude=('pid_count',)
-	def save(self):
-		instance = Article()
-		instance.Body = self.cleaned_data["Body"]
-		instance.Tagline = self.cleaned_data["Tagline"]
-		instance.title = self.cleaned_data["title"]
-		instance.Summary = self.cleaned_data["Summary"]
-		return instance
+		model = ArticleModel
+		fields = ('id', 'Body', 'title', 'section', 'tags', 'pid_count', 'author_id')
+		
+	def create(self, validated_data):
+		article = ArticleModel()
+		article.id = validated_data.get('id', None) 
+		article.title = validated_data.get('title')
+		article.section = validated_data.get('section')
+		article.tags = validated_data.get('tags')
+		article.author_id = validated_data.get('author_id')
+				
+		article.slug = slugify(article.title)
+		article.pid_count = validated_data.get('pid_count')
+		article.Body = validated_data.get('Body')
+			
+		fields = [field for field in self.fields if field not in ['id', 'title', 'section', 'tags', 'pid_count', 'pid_count', 'author_id']]	
+		return article.save(fields = fields)

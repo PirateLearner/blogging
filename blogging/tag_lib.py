@@ -1,6 +1,14 @@
 import re
-
+import six
 from bs4 import BeautifulSoup
+
+"""
+
+tags to be identified 
+Body, content
+
+
+"""
 
 
 def get_field_name_from_tag(current_tag):
@@ -28,7 +36,10 @@ def parse_content(db_object, tag):
 #     print "data ", db_object.data
     result = patt.search(db_object.data)
 #     print result
-    return result.group(1)
+    if result:
+        return result.group(1)
+    else:
+        return ""
 
 def strip_tag_from_data(data):
     p = re.compile('\\%\\% .*? \\%\\%',flags=re.DOTALL)
@@ -51,14 +62,14 @@ def has_enough_length(tag):
     print "has_enough_length()-->", tag.name
     
     if tag.string is None:
-        tag_string = ''.join(str(tag_child) for tag_child in tag.contents)
+        tag_string = ''.join(str(tag_child.encode('utf-8')) for tag_child in tag.contents)
         print "Printing contents string ", tag_string 
         flag = len(tag_string) > 100
         print "returning ", flag
         return flag
     else:
-        print "Printing string ", tag.string
-        flag = len(tag.string) > 100
+        print "Printing string ", tag.string.encode('utf-8')
+        flag = len(tag.string.encode('utf-8')) > 100
         print "returning ", flag
         return flag
 #     
@@ -122,49 +133,75 @@ def insert_tag_id(data,id_count):
 
     filter_elements = ['p','span','img']
 
-    print "Entering Soup"
-    soup = BeautifulSoup(data)
+    if isinstance(id_count, unicode):
+        print "s is unicode, %r" % id_count
+        id_count = str(id_count)
 
-    print "printing original html "
-    initial_content = ''.join(str(tag) for tag in soup.body.contents)
-    initial_content = initial_content.replace('\xc2\xa0', ' ')
-    print initial_content
+    print type(id_count)
 
+    if isinstance(id_count, six.string_types):
+        if len(id_count) == 0:
+            print "LOGS: PID_COUNT IS ", id_count
+            id_count = 0
+        else:
+            id_count = int(id_count)
+
+    if isinstance(id_count, int):
+        print "type is int"
     
-    for tag in soup.body.children:
-        
-        if tag.name == 'p' and has_no_id(tag):
-            print "setting tag p"
-            id_count = id_count + 1
-            tag['id'] = id_count 
 
-        elif (tag.name == 'ul' or tag.name == 'ol') and has_no_id(tag):
-            if has_eligible_child(tag) == True:
-                for tag_child in tag.contents:
-                    if tag_child.name == 'li' and has_no_id(tag_child):
-                        print "setting tag ",tag_child.name 
-                        id_count = id_count + 1
-                        tag_child['id'] = id_count 
-            else:
-                print "setting tag ", tag.name
+    if len(data) > 0:
+
+        print "Entering Soup"
+        soup = BeautifulSoup(data,"html5lib")
+    
+        print "printing original html "
+        initial_content = ''.join(str(tag) for tag in soup.body.contents)
+        initial_content = initial_content.replace('\xc2\xa0', ' ')
+        print initial_content
+        
+        # add description itemproperty in the first paragraph
+        soup('p')[0]['itemprop'] = "description"
+        soup('p')[0]['class'] = "blog-post__extract"
+        for tag in soup.body.children:
+            
+            if tag.name == 'p' and has_no_id(tag):
+                print "setting tag p"
                 id_count = id_count + 1
-                tag['id'] =  id_count
-        elif tag.name == 'img' and has_no_id(tag):
-            id_count = id_count + 1
-            tag['id'] = id_count
-            
-            
-    for tag_child in soup.body.descendants:
-        
-        if tag_child.name in filter_elements:
-            tag_child['style'] = " "
-
-        
-    print "Now printing altered html "
-    final_content = ''.join(str(tag) for tag in soup.body.contents)
-    final_content = final_content.replace('\xc2\xa0', ' ')
-    print final_content
+                tag['id'] = id_count 
     
+            elif (tag.name == 'ul' or tag.name == 'ol') and has_no_id(tag):
+                if has_eligible_child(tag) == True:
+                    for tag_child in tag.contents:
+                        if tag_child.name == 'li' and has_no_id(tag_child):
+                            print "setting tag ",tag_child.name 
+                            id_count = id_count + 1
+                            tag_child['id'] = id_count 
+                else:
+                    print "setting tag ", tag.name
+                    id_count = id_count + 1
+                    tag['id'] =  id_count
+            elif tag.name == 'img' and has_no_id(tag):
+                id_count = id_count + 1
+                tag['id'] = id_count
+                
+             
+                
+        for tag_child in soup.body.descendants:
+            if tag_child.name == 'img':
+                tag_child['itemprop'] = "image"
+                tag_child['class'] = 'img-responsive'
+            
+            if tag_child.name in filter_elements:
+                tag_child['style'] = " "
+    
+            
+        print "Now printing altered html "
+        final_content = ''.join(str(tag.encode('utf-8')) for tag in soup.body.contents)
+        final_content = final_content.replace('\xc2\xa0', ' ')
+        print final_content
+    else:
+        final_content = data
     return_dict = {}
     return_dict['content'] = final_content
     return_dict['pid_count'] = id_count 

@@ -1,19 +1,17 @@
 {% extends "base.html" %}
-{% load staticfiles sekizai_tags %}
+{% load staticfiles %}
 
-{% block title %}Pirate Learner (pi) Blogging App Demo {% endblock title %}
-
-{% block navbar %} 
-  {{ block.super }}
-  {% block edit_content %}
-  
-  {% endblock %}
+{% block title %}
+Explore
 {% endblock %}
 
 {% block content %}
-  	<div class="starter-template container">
-  	{% block content_blog %}
+	{% block content_blog %}
+	{% endblock %}
 
-  	{% endblock %}
-  	</div>
+	{% block extra_script %}
+	<script src="{{ STATIC_URL }}/js/index_tree.js"></script> 
+	{% endblock %}
+
 {% endblock %}
+
