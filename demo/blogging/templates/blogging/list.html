@@ -8,11 +8,11 @@
             <span><a href="{% url 'blogging:detail' entry.id %}">{{ entry.title }}</a></span>
             {% with entry.policy.all|first as policy %}
             <span>
-            {% ifequal policy.get_policy_display 'Publish' %}
+            {% if policy.get_policy_display == 'Publish' %}
               Published
             {% else %}
               Draft
-            {% endifequal %}
+            {% endif %}
             </span>
             {% endwith %}
           </div>

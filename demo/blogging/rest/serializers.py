@@ -21,7 +21,7 @@ from rest_framework.serializers import (HyperlinkedRelatedField,CharField)
 from django.db import transaction
 
 from django.utils import timezone
-
+import json
 
 if blog_settings.USE_TEMPLATES:
     class TemplateSerializer(serializers.ModelSerializer):
@@ -42,8 +42,7 @@ if blog_settings.USE_TEMPLATES:
               name that the user had asked for. If it is the same, then we are
               updating.
             '''
-            if super(serializers.ModelSerializer, self).is_valid(self):
-                import json
+            if super().is_valid():
                 try:
                     json.loads(self.validated_data.get('fields'))
                 except:
@@ -199,34 +198,34 @@ class BulkAction(serializers.Serializer):
         object_ids = validated_data.get('objects')
         action = validated_data.get('action')
         
-        if action is 'PUBL' or 'UNPB':
+        if action in ['PUBL', 'UNPB'] :
             action_method = Policy.PUBLISH
-        elif action is 'PIN' or 'UPIN':
+        elif action in ['PIN', 'UPIN']:
             action_method = Policy.PIN
         
         with transaction.atomic():
             objects = Content.objects.filter(id__in = object_ids)
-            for object in objects:
-                (policy, created) = object.policy.get_or_create(entry=object, 
+            for obj in objects:
+                (policy, created) = obj.policy.get_or_create(entry=obj, 
                                                       policy=action_method)
-                if action is 'UNPB'and policy.is_published():
+                if action == 'UNPB'and policy.is_published():
                     policy.end = timezone.now()
                     policy.save()
-                elif action is 'PUBL' and not policy.is_published():
+                elif action == 'PUBL' and not policy.is_published():
                     policy.start = timezone.now()
                     if policy.end is not None and policy.end <= timezone.now():
                         policy.end = None
                     policy.save()
-                elif action is 'UPIN' and policy.is_pinned():
+                elif action == 'UPIN' and policy.is_pinned():
                     policy.end = timezone.now()
                     policy.save()
-                elif action is 'PIN' and not policy.is_pinned():
+                elif action == 'PIN' and not policy.is_pinned():
                     policy.start = timezone.now()
                     if policy.end is not None and policy.end <= timezone.now():
                         policy.end = None
                     policy.save()
-                elif action is 'DEL':
-                    object.delete()
+                elif action == 'DEL':
+                    obj.delete()
             return {'objects': object_ids,
                     'action' : action}
         return {'objects': object_ids,

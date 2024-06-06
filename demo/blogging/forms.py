@@ -25,7 +25,7 @@ class ContentForm(forms.ModelForm):
         
     def is_valid(self):
         if (forms.ModelForm.is_valid(self)):
-            if len(self.cleaned_data['title']) is 0 and len(self.cleaned_data['text']) is 0:
+            if len(self.cleaned_data['title']) == 0 and len(self.cleaned_data['text']) == 0:
                 self.errors['title'] = ['Either title or content must be non-empty']
                 return False
             return True
