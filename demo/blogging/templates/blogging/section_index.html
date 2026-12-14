@@ -1,0 +1,94 @@
+{% load static %}
+{% load mptt_tags %}
+
+<nav class="navbar navbar-expand-md site-nav clearfix">
+    <button id='navSlide' class="navbar-toggler d-md-none" type="button" data-toggle="collapse-ing" data-target="#siteNavCollapse">&#9776;</button>
+    <div class="collapse navbar-collapse flex-column align-items-start" id="siteNavCollapse">
+        {% comment %}On regular screens {% endcomment %}
+        <ul class="nav navbar-nav dropdown d-none d-md-flex clearfix" role="menu" aria-labelledby="dropdownMenu">
+        {% recursetree sections %}
+        {% if not node.is_leaf_node %}
+          <li class="btn-group panel">
+            <a type="button" class="btn" href="{{ node.get_content_url }}">{{ node.get_menu_title }}</a>
+            <a type="button" class="btn dropdown-toggle" data-bs-toggle="collapse" data-bs-target="#siteNav{{ node.id }}" aria-haspopup="true" aria-expanded="false" data-bs-parent="#siteNavCollapse"><span class="visually-hidden">Toggle Dropdown</span></a>
+          </li>
+        {% elif node.parent == None %}
+          <li class="btn-group panel">
+            <span type="button" class="btn"><a href="{{ node.get_content_url }}" >{{ node.get_menu_title }}</a></span>
+          </li>
+        {% endif %}
+        {% endrecursetree %}
+        <li class="btn-group panel">
+          <a type="button" class="btn" href="/about">About Me</a>
+        </li>
+        </ul>
+
+        {% recursetree sections %}
+        {% if not node.is_leaf_node %}
+        <ul class="collapse collapse-container nav navbar-nav clearfix" id="siteNav{{ node.id }}">
+        {{ children }}
+        </ul>
+        {% elif node.parent == None %}
+        <span class="d-none"></span>
+        {% else %}
+          <li class="btn-group panel">
+            <a type="button" class="btn" href="{{ node.get_content_url }}" >{{ node.get_menu_title }}</a>
+          </li>
+        {% endif %}
+        {% endrecursetree %}
+
+        {% comment %}small screens{% endcomment %}
+        <ul id="toggleNav" class="nav navbar-nav dropdown d-md-none clearfix" role="menu" aria-labelledby="dropdownMenu">
+        <li class="btn-group d-md-none panel">
+          <a type="button" class="btn" href="/">Home</a>
+          <a id='navSlideback' type="button" class="navbar-toggler d-md-none navbar-cross" data-toggle="collapse-ing" data-target="#toggleNav">&#10005;</a>
+        </li>
+        <li class="btn-group d-md-none panel">
+            {% if request.user.is_authenticated and request.user.is_staff %}
+            <a type="button" class="btn" href="{% url 'admin:index' %}">Admin</a>
+            <a type="button" class="btn dropdown-toggle" data-bs-toggle="collapse" data-bs-target="#siteNavDashboardInner" aria-haspopup="true" aria-expanded="false" data-bs-parent="#siteNavCollapse"><span class="visually-hidden">Toggle Dropdown</span></a>
+            <ul class="collapse" id="siteNavDashboardInner">
+                <li class="dropdown-item">
+                  <form method="post" action="{% url 'logout' %}?next={{ request.path|urlencode }}" style="margin: 0; display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" style="border: none; background: none; color: inherit; padding: 0; font: inherit; cursor: pointer;">Logout</button>
+                  </form>
+                </li>
+            </ul>
+            {% elif request.user.is_authenticated %}
+            <span type="button" class="btn">
+              <form method="post" action="{% url 'logout' %}?next={{ request.path|urlencode }}" style="margin: 0; display: inline;">
+                {% csrf_token %}
+                <button type="submit" style="border: none; background: none; color: inherit; padding: 0; font: inherit; cursor: pointer;">Logout ({{ request.user.get_full_name|default:request.user.username }})</button>
+              </form>
+            </span>
+            {% else %}
+            <span type="button" class="btn"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Login</a></span>
+            {% endif %}
+        </li>
+        {% recursetree sections %}
+        {% if not node.is_leaf_node %}
+        <li class="btn-group panel">
+          <a type="button" class="btn" href="{{ node.get_content_url }}">{{ node.get_menu_title }}</a>
+          <a type="button" class="btn dropdown-toggle" data-bs-toggle="collapse" data-bs-target="#siteNav{{ node.id }}Sm" aria-haspopup="true" aria-expanded="false" data-bs-parent="#siteNavCollapse"><span class="visually-hidden">Toggle Dropdown</span></a>
+          <ul class="collapse" id="siteNav{{ node.id }}Sm">
+            {{ children }}
+          </ul>
+        </li>
+        {% elif node.parent == None %}
+        <li class="btn-group panel">
+          <span type="button" class="btn"><a href="{{ node.get_content_url }}" >{{ node.get_menu_title }}</a></span>
+        </li>
+        {% else %}
+        <li class="dropdown-item">
+          <a href="{{ node.get_content_url }}" >{{ node.get_menu_title }}</a>
+        </li>
+        {% endif %}
+        {% endrecursetree %}
+        <li class="btn-group panel">
+          <a type="button" class="btn" href="/about">About Me</a>
+        </li>
+        </ul>
+    </div>
+</nav>
+<script type="text/javascript" src="{% static "js/blogging/navslide.js" %}"></script>

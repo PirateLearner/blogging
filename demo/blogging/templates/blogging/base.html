@@ -1,5 +1,26 @@
 {% extends "base.html" %}
 {% load static %}
-{% block js %}
-<script src="{% static "js/blogging.js" %}" ></script>
+{% load section_tags %}
+{% block title %}
+Explore
 {% endblock %}
+    {% block styles %}
+
+    {% endblock %}
+
+{% block breadcrumb %}
+        {% block blog_breadcrumb %}
+        {% endblock blog_breadcrumb %}
+{% endblock %}
+
+{% block section_menu %}
+	{% section_tree %}
+{% endblock %}
+
+{% block content %}
+<div class="content-area clearfix">
+{% block content_blog %}
+{% endblock %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,157 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+{% load mptt_tags %}
+
+{% block title %}
+Manage Sections
+{% endblock %}
+
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+{% endblock %}
+
+{% block container-open %}{% endblock %}
+{% block container-close %}{% endblock %}
+
+{% block content_blog %}
+<div class="container-fluid">
+  <div class="row">
+    {% include 'dashboard/leftbar.html' with active="manage_sections" %}
+
+    <div class="col-md-10 dashboard-panel pT-50 mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <h2>Manage Sections</h2>
+        <a href="{% url 'blogging:content-type' %}" class="btn btn-primary">
+          <span class="fa fa-plus me-1"></span> Create New Section
+        </a>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-dark text-white text-serif">
+          <h5 class="mb-0 py-1">Existing Sections Hierarchy</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-dark">
+                <tr>
+                  <th class="ps-4">Section Title</th>
+                  <th>Content Type</th>
+                  <th>Current Layout Template</th>
+                  <th class="text-end pe-4">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if sections %}
+                  {% for node in sections %}
+                    <tr>
+                      <td class="ps-4">
+                        <div class="d-flex align-items-center">
+                          <span class="indent-level-{{ node.level }}">
+                            {% if node.level > 0 %}
+                              <span class="tree-branch">{{ node.title }}</span>
+                            {% else %}
+                              <span class="fw-bold"><span class="fa fa-folder text-warning me-2"></span>{{ node.title }}</span>
+                            {% endif %}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <span class="badge bg-light text-dark border">{{ node.content_type.content_type }}</span>
+                      </td>
+                      <td>
+                        {% if node.template_choice == 'carousel' %}
+                          <span class="badge bg-info text-white"><span class="fa fa-sliders me-1"></span>Slide Deck Carousel</span>
+                        {% elif node.template_choice == 'grid' %}
+                          <span class="badge bg-success"><span class="fa fa-th me-1"></span>Thumbnails Grid</span>
+                        {% else %}
+                          <span class="badge bg-secondary"><span class="fa fa-list me-1"></span>Standard Blogroll</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end pe-4">
+                        <div class="btn-group" role="group">
+                          <a href="{% url 'blogging:edit-section' node.id %}" class="btn btn-sm btn-outline-warning text-dark border-secondary-subtle">
+                            <span class="fa fa-edit"></span> Edit Layout
+                          </a>
+                          <button type="button" class="btn btn-sm btn-outline-danger border-secondary-subtle btn-delete-section" data-id="{{ node.id }}" data-name="{{ node.title }}">
+                            <span class="fa fa-trash"></span> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td colspan="4" class="text-center py-5 text-muted">
+                      <span class="fa fa-folder-open-o fa-3x mb-3 d-block"></span>
+                      No sections found. Create one to get started!
+                    </td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% if sections.has_other_pages %}
+          <div class="card-footer bg-white border-top pt-3">
+            <nav class="page-pagination">
+              {% include "pagination.html" with obj_list=sections getvars=getvars only %}
+            </nav>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form action="." method="post" id="delete-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="Delete">
+        <input type="hidden" name="section_id" id="delete-section-id">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="deleteConfirmModalLabel">Confirm Section Deletion</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-4">
+          <p class="mb-0 fs-5">Are you sure you want to delete the section <strong class="text-danger" id="delete-section-name"></strong>?</p>
+          <p class="text-muted small mt-2 mb-0">Warning: This action will delete the section, its child sub-sections, and all associated posts permanently!</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger px-4">Yes, Delete Section</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script>
+  $(document).ready(function() {
+      // Handle Delete Modal Action
+      $('.btn-delete-section').click(function() {
+          var selectedVal = $(this).data('id');
+          var selectedText = $(this).data('name');
+          if (selectedVal) {
+              $('#delete-section-id').val(selectedVal);
+              $('#delete-section-name').text(selectedText);
+              
+              var myModal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
+              myModal.show();
+          }
+      });
+  });
+</script>
+{% endblock %}
+
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+
+{% block section_menu %}{% endblock %}

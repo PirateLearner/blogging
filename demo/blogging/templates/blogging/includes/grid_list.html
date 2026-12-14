@@ -1,0 +1,57 @@
+{% load humanize %}
+<section id="section-view" class="col-md-8 col-sm-12">
+
+  {% if nodes|length > 0 %}
+    <div class="row row-cols-1 row-cols-md-2 g-4 mb-4">
+      {% for node in nodes %}
+        <div class="col">
+          <div class="card h-100 shadow-sm border-0 bg-light-subtle card-hover-effect">
+            {% if node.get_image_url %}
+              <div class="card-img-container" style="height: 180px; overflow: hidden;">
+                <a href="{{ node.get_absolute_url }}">
+                  <img src="{{ node.get_image_url }}" class="card-img-top w-100 h-100 object-fit-cover" alt="Cover for {{ node.title }}">
+                </a>
+              </div>
+            {% else %}
+              <div class="card-img-container bg-secondary-subtle d-flex align-items-center justify-content-center" style="height: 180px;">
+                <span class="text-muted small">No Image</span>
+              </div>
+            {% endif %}
+            <div class="card-body d-flex flex-column">
+              <h5 class="card-title text-serif">
+                <a href="{{ node.get_absolute_url }}" class="text-decoration-none text-dark">{{ node.title }}</a>
+              </h5>
+              <p class="card-text text-muted small flex-grow-1">{{ node.get_summary|truncatewords:20 }}</p>
+              <div class="mt-3">
+                <span class="small text-muted d-block mb-2"><span class="fa fa-calendar-o me-1"></span>{{ node.publication_start|naturalday }}</span>
+                {% if node.get_tags %}
+                  <div class="card-tags small mb-2">
+                    {% for tag in node.get_tags %}
+                      <a href="{{ tag.url }}" class="badge bg-secondary-subtle text-secondary text-decoration-none me-1">#{{ tag.name }}</a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                <a href="{{ node.get_absolute_url }}" class="btn btn-sm btn-outline-primary w-100 mt-2">Read More</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    {% if selected_year and selected_year != 'all' %}
+      <div class="alert alert-info text-center my-4" role="alert">
+        No posts found for the year {{ selected_year }}.
+      </div>
+    {% else %}
+      {% include 'under_construction.html' %}
+    {% endif %}
+  {% endif %}
+
+  {% if nodes.paginator.count > max_entry %}
+    <nav class="page-pagination">
+      {% include "pagination.html" with obj_list=nodes getvars=getvars only %}
+    </nav>
+  {% endif %}
+</section>
+

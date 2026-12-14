@@ -1,0 +1,147 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+{% endblock %}
+{% block container-open %}
+{% endblock %}
+{% block container-close %}
+{% endblock %}
+{% block extra_script %}
+<script type="text/javascript" src="{% static "js/blogging/manage.js" %}"></script>
+{% endblock %}
+
+{% load static %}
+
+
+{% block content_blog %}
+  <div class="overlay"></div>
+  <div class="row">
+      {% include 'dashboard/leftbar.html' with active="manage_articles" %}
+      <div id="page-content-wrapper" class="col-md-10 dashboard-panel">
+      {% if messages %}
+      <ul class="messages" id="message_head">
+        {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %} >{{ message }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+    	<div class="message d-none" id = "flash_message">
+    	  <div class = "alert-info d-none" id = "flash_info">
+    	    <p></p>
+    	   </div>
+    	  <div class = "alert-danger d-none" id = "flash_danger">
+    	    <p></p>
+    	  </div>
+    	  <div class = "alert-warning d-none" id = "flash_warning">
+    	    <p></p>
+    	  </div>
+    	  <div class = "alert-success d-none" id = "flash_success">
+    	    <p></p>
+    	 </div>
+    	</div>
+
+    	<form action="{% url "blogging:manage_articles" %}" class="card" method="post">
+    	  {% csrf_token %}
+          <div class="card-header">Manage Articles</div>
+          <div class="card-text">
+            <div class="row g-2 align-items-center mb-3 px-3 pt-3">
+                <div class="col-md-5">
+                    <select class="form-select" id="action" name="action">
+                    {% for action in actions %}
+                        <option value="{{ action.name }}" >{{ action.name }} -- {{ action.help }}</option>
+                    {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" name="Submit" class="btn btn-primary w-100" id="save_actions">
+                        <i class="fa fa-save me-1"></i> Save
+                    </button>
+                </div>
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fa fa-filter me-1"></i> Sort</span>
+                        <select class="form-select" id="sort" name="sort" onchange="const urlParams = new URLSearchParams(window.location.search); urlParams.set('sort', this.value); urlParams.delete('page'); window.location.search = urlParams.toString();">
+                            <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Recency (Newest First)</option>
+                            <option value="oldest" {% if current_sort == 'oldest' %}selected{% endif %}>Recency (Oldest First)</option>
+                            <option value="published" {% if current_sort == 'published' %}selected{% endif %}>Published Status (Newest First)</option>
+                            <option value="title_asc" {% if current_sort == 'title_asc' %}selected{% endif %}>Title (A-Z)</option>
+                            <option value="title_desc" {% if current_sort == 'title_desc' %}selected{% endif %}>Title (Z-A)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <table class="table table-striped">
+                <thead class="thead-inverse">
+                <tr>
+                    <th><input type="checkbox" name="checkall" id="checkall_id" ></th>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Published</th>
+                </tr>
+                </thead>
+                <tbody>
+                    {% for el in articles %}
+                    <tr>
+                        <td scope="row">
+                            <input type="checkbox" name="selection" id="Checkboxes_id" value="{{ el.id }}" class="checkbox">
+                        </td>
+                        <td>
+                            <a href="{{ el.get_absolute_url }}">{{ el.get_title }}</a>
+                        </td>
+                        <td>
+                            {% if el.get_author.profile.get_name != None %}
+                            {{ el.get_author.profile.get_name }}
+                            {% else %}
+                            {{ el.get_author.username }}
+                            {% endif%}
+                        </td>
+                        <td>{% if el.published_flag %}
+                            <span class="fa fa-check" aria-hidden="true" style="color:green;"></span>
+                            {% else %}
+                            <span class="fa fa-times" style="color:red" aria-hidden="true"></span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+          </div>
+       </form>
+       {% if articles.has_other_pages %}
+       <nav class="page-pagination">
+       {% include "pagination.html" with obj_list=articles getvars=getvars only %}
+       </nav>
+       {% endif %}
+
+        <!-- Delete Confirmation Modal -->
+        <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="confirmDeleteModalLabel">Confirm Deletion</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body py-4">
+                <p class="mb-0 fs-5">Are you sure you want to delete the selected items?</p>
+                <p class="text-muted small mt-2 mb-0">This action is permanent and cannot be undone!</p>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger px-4" id="btn-modal-confirm-delete">Yes, Delete</button>
+              </div>
+            </div>
+          </div>
+        </div>
+    </div> <!-- dashboard-panel -->
+  </div> <!-- row -->
+{% endblock %}
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+{% block section_menu %}
+
+{% endblock %}

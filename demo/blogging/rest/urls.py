@@ -1,21 +1,13 @@
-'''
-Created on 15-Mar-2018
-
-@author: anshul
-'''
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework import routers
+
 from blogging.rest import views
 
 router = routers.SimpleRouter()
-router.register(r'content/manage', views.ManageView,
-                                                basename='content/manage')
-router.register(r'content/template', views.TemplateView,
-                                                basename='content/template')
-router.register(r'content', views.ContentView,  basename='content')
-
+router.register(r'content', views.BlogContentViewSet, basename='rest-content')
+router.register(r'sections', views.BlogParentViewSet, basename='rest-sections')
+router.register(r'content-types', views.BlogContentTypeViewSet, basename='rest-content-types')
 
 urlpatterns = [
-    path(r'',
-         include(router.urls), name="blogging"),
-    ]
+    path('', include(router.urls)),
+]

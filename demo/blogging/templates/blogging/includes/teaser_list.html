@@ -1,0 +1,45 @@
+{% load humanize %}
+      <section  id="section-view" class="teaser-list col-md-8 col-sm-12">
+
+        {% if nodes|length > 0 %}
+            {% for node in nodes %}
+                <article class="teaser-item clearfix card card-block">
+                    <figure class="teaser-image">
+                        <a href="{{ node.get_absolute_url }}" class="center-block">
+                            <img class="img-fluid" alt="Link to {{ node.title }}" src="{{ node.get_image_url }}"></img>
+                        </a>
+                    </figure>
+                    <div class="teaser-content">
+                       <header class="teaser-title">
+                          <a href="{{ node.get_absolute_url }}">{{ node.title }}</a>
+                       </header>
+                        <p>{{ node.get_summary }}</p>
+                        <div>
+                        <span class="pull-left small"><span class="text-muted">Posted on:</span> {{ node.publication_start|naturalday }}</span>
+                        <span class="pull-right"><a class="btn btn-default btn-more" href="{{ node.get_absolute_url }}" role="button"><strong>Read More</strong></a></span>
+                        </div>
+                        <div class="teaser-tags">
+                          <ul class="tag-list">
+                          {% for tag in node.get_tags %}
+                            <li class="small"> <span>#</span><a href="{{ tag.url }}">{{tag.name}}</a></li>
+                          {% endfor %} 
+                          </ul>
+                        </div>
+                     </div>
+                </article>
+            {% endfor %}
+        {% else %}
+          {% if selected_year and selected_year != 'all' %}
+            <div class="alert alert-info text-center my-4" role="alert">
+              No posts found for the year {{ selected_year }}.
+            </div>
+          {% else %}
+            {% include 'under_construction.html' %}
+          {% endif %}
+        {% endif %}
+        {% if nodes.paginator.count > max_entry %}
+        <nav class="page-pagination">
+        {% include "pagination.html" with obj_list=nodes getvars=getvars only %}
+        </nav>
+        {% endif %}
+      </section>

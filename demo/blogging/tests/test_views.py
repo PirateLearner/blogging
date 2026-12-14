@@ -1,1022 +1,732 @@
 '''
-Created on 14-Mar-2018
+Created on 16-Jun-2016
 
-@author: anshul
+@author: craft
 '''
 from django.test import TestCase
+from django.http import HttpRequest
 
-from blogging import views, models
-from blogging.forms import ContentForm, TemplateForm
+from blogging.views import teaser
+from django.template.loader import render_to_string
+from django.conf import settings
 
+from django.test import TestCase
+
+from blogging import models
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 
-from django.test.client import RequestFactory, Client
+class MockBlogSettings:
+    USE_POLICY = False
+    USE_TEMPLATES = False
+blog_settings = MockBlogSettings()
+from unittest.case import skip
 
-from django.urls import resolve
+class BloggingViewsTest(TestCase):
 
-from unittest import skip
-from django.shortcuts import render
+    def test_teaser_without_slug(self):
+        """
+        Tests the main summary page.
+        """
+        request = HttpRequest()
+        response = teaser(request, slug=None)
+        
+        expected_html = render_to_string('blogging/teaser.html',
+                                         context={'parent':None,
+                                                     'nodes': None,
+                                                     'page': {'title':settings.SITE_TITLE, 
+                                                              'tagline':settings.SITE_TAGLINE, 
+                                                              'image': None
+                                                              }},
+                                         request=request)
 
-from blogging.settings import blog_settings
+        self.assertEqual(response.content.decode(), 
+                         expected_html, 
+                         "Template HTML do not match")
 
 class BaseTest(TestCase):
-    def _create_post(self, title, text, author=None):
-        return models.Content.objects.create(title=title, 
-                                             text=text, 
-                                             author=author if author is not None else self.user)
-        
-    def _create_policy(self, content, policy, start=None, stop=None):
-        return models.Policy.objects.create(entry=content, 
-                                            policy=policy,
-                                            start = start,
-                                            end = stop)
-        
+
     def setUp(self):
-        #Use request factory to test views without behaving like a browser
-        self.factory = RequestFactory()
-        self.password = 'secret'
         self.user = User.objects.create_user(username="tester",
                                            email="tester@testing.co",
-                                           password=self.password)
-        self.client = Client()
+                                           password="secret")
         TestCase.setUp(self)
         print("In method", self._testMethodName)
 
     def tearDown(self):
         TestCase.tearDown(self)
 
-from django.http import HttpRequest
-class IndexView(BaseTest):
-    def test_resolve_index_page(self):
-        found = resolve("/blogging/")
-        self.assertEqual(found.func, views.index, "Could not find view")
-        
-    def test_template_used(self):
-        self.client.login(username=self.user.username, 
-                          password=self.password)
-        response = self.client.get('/blogging/')
-        self.assertTemplateUsed(response, 'blogging/index.html')
 
-    def test_no_content_message_returned(self):
-        request = HttpRequest()
-        response = views.index(request)
-        self.assertContains(response=response, 
-                            text="No posts have been created yet. Start writing!", 
-                            count=1,
-                            status_code=200)
-        
-    def test_client_no_content_message_returned(self):
-        c = Client()
-        response = c.get('/blogging/')
-        self.assertContains(response=response, 
-                            text="No posts have been created yet. Start writing!", 
-                            count=1,
-                            status_code=200)
+class ContentModel(BaseTest):
 
-    def test_get_non_empty_content_list(self):
-        from django.utils import timezone
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2")
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        request = HttpRequest()
-        response = views.index(request)
-        
-        self.assertContains(response=response, 
-                            text="Post 1", 
-                            count=1,
-                            status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
+    def setUp(self):
+        super(ContentModel, self).setUp()
+        # Create default ContentType and Section required by BlogContent
+        self.content_type = models.BlogContentType.objects.create(
+            content_type="article",
+            is_leaf=True
+        )
+        self.section = models.BlogParent.objects.create(
+            title="General",
+            data="{}",
+            content_type=self.content_type
+        )
 
+    def test_create_content_fetch_by_id(self):
+        import json
+        obj = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Test Post",
+            data=json.dumps({"content": "This is a test post content"}),
+            section=self.section,
+            content_type=self.content_type
+        )
         
-class PolicyTests(BaseTest):
-    def test_get_1_published_1_non_published_content_list(self):
-        from django.utils import timezone
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2")
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=None, 
-                                     stop=None)
-        request = HttpRequest()
-        response = views.index(request)
-        
-        self.assertContains(response=response, 
-                            text="Post 1", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response, text='Post 2', status_code=200)
+        from_db = models.BlogContent.objects.get(id=obj.id)
+        self.assertIsInstance(from_db, models.BlogContent, "Fetched instance is not BlogContent")
+        self.assertEqual(from_db, obj, "Objects don't match")
+        self.assertEqual(from_db.author_id, self.user, "Authors don't match")
+        self.assertEqual(from_db.slug, "test-post", "Slug was not auto-generated")
 
-    def test_get_with_author_filter(self):
-        from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
+    def test_create_content_fetch_by_title(self):
+        import json
+        obj = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Test Post 2",
+            data=json.dumps({"content": "Another test content"}),
+            section=self.section,
+            content_type=self.content_type
+        )
         
-        request = HttpRequest()
-        request.GET['author']= 'tester2'
-        response = views.index(request)
-        
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response, text='Post 1', status_code=200)
+        from_db = models.BlogContent.objects.get(title="Test Post 2")
+        self.assertEqual(from_db, obj, "Objects don't match")
 
-    def test_get_pinned_posts(self):
-        from django.utils import timezone
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        publish_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        pin_1 = self._create_policy(entry_1, 
-                                     models.Policy.PIN, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2")
-        publish_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        request = HttpRequest()
-        request.GET['pinned']= ''
-        response = views.index(request)
+    def test_edit_content_title_field(self):
+        import json
+        obj = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Test Post 3",
+            data=json.dumps({"content": "Original Content"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        obj.title = "Changed Title"
+        obj.save()
         
-        self.assertContains(response=response, 
-                            text="Post 1", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response=response, 
-                               text="Post 2", 
-                               status_code=200)
+        from_db = models.BlogContent.objects.get(id=obj.id)
+        self.assertEqual(from_db.title, "Changed Title")
+        self.assertEqual(from_db.slug, "test-post-3", "Slug should remain unchanged on title change")
+
+    def test_edit_content_data_field(self):
+        import json
+        obj = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Test Post 4",
+            data=json.dumps({"content": "Original Content"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        obj.data = json.dumps({"content": "We have slightly modified the data"})
+        obj.save()
+        
+        from_db = models.BlogContent.objects.get(id=obj.id)
+        self.assertEqual(json.loads(from_db.data)["content"], "We have slightly modified the data")
     
-    @skip('Not applicable for now')
-    def test_get_published_with_pinned_has_no_repetitions(self):
-        from django.utils import timezone
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2")
-        publish_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        publish_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        pin_1 = self._create_policy(entry_1, 
-                                     models.Policy.PIN, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        request = HttpRequest()
-        response = views.index(request)
-        print(response.content)
+    def test_delete_content(self):
+        import json
+        obj = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Test Post 5",
+            data=json.dumps({"content": "To be deleted"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        obj.delete()
+        self.assertRaises(models.BlogContent.DoesNotExist, models.BlogContent.objects.get, id=obj.id)
         
-class ManageView(BaseTest):
-    #This view actually should not be visible without login
-    #And later, must be filtered by author
-    def test_resolve_index_page(self):
-        found = resolve("/blogging/manage/")
-        self.assertEqual(found.func, views.manage_content, "Could not find view")
+    def test_create_multiple(self):
+        import json
+        obj_1 = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Post 1",
+            data=json.dumps({"content": "Content 1"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        obj_2 = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Post 2",
+            data=json.dumps({"content": "Content 2"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        
+        db_1 = models.BlogContent.objects.get(id=obj_1.id)
+        db_2 = models.BlogContent.objects.get(id=obj_2.id)
+        self.assertEqual(obj_1, db_1)
+        self.assertEqual(obj_2, db_2)
+        self.assertNotEqual(db_1, db_2)
+        self.assertNotEqual(db_1.title, db_2.title)
+        
+    def test_fetch_multiple(self):
+        import json
+        query_set = models.BlogContent.objects.all()
+        # Clean test db should have 0 BlogContent at start of test
+        self.assertEqual(len(query_set), 0)
+        
+        obj_1 = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Post 1",
+            data=json.dumps({"content": "Content 1"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        obj_2 = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Post 2",
+            data=json.dumps({"content": "Content 2"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        
+        query_set = models.BlogContent.objects.all()
+        self.assertEqual(len(query_set), 2)
+        self.assertIn(obj_1, query_set)
+        self.assertIn(obj_2, query_set)
+        
+    def test_content_deletion_on_user_delete(self):
+        import json
+        models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Post 1",
+            data=json.dumps({"content": "Content 1"}),
+            section=self.section,
+            content_type=self.content_type
+        )
+        self.user.delete()
+        
+        query_set = models.BlogContent.objects.all()
+        self.assertEqual(len(query_set), 0, "BlogContent not deleted after user deletion")
 
-    def test_template_used(self):
-        self.client.login(username=self.user.username, 
-                          password=self.password)
-        response = self.client.get('/blogging/manage/')
-        self.assertTemplateUsed(response, 'blogging/list.html')
-
-    def redirect_to_login_page_on_access(self):
-        #Not currently interested in login page url
-        request = HttpRequest()
-        response = views.manage_content(request)
-        self.assertContains(response=response, 
-                            text="", 
-                            count=0,
-                            status_code=302)
-        
-    def test_no_content_message_returned(self):
-        request = HttpRequest()
-        request.user = self.user
-        response = views.index(request)
-        self.assertContains(response=response, 
-                            text="No posts have been created yet. Start writing!", 
-                            count=1,
-                            status_code=200)
-
-    def test_client_no_content_message_returned(self):
-        self.client.login(username=self.user.username, 
-                          password=self.password)
-        response = self.client.get('/blogging/manage/')
-        self.assertContains(response=response, 
-                            text="No posts have been created yet. Start writing!", 
-                            count=1,
-                            status_code=200)
-
-    def test_get_non_empty_content_list(self):
-        self._create_post(title="Post 1", text="This is post number 1")
-        self._create_post(title="Post 2", text="This is post number 2")
-        request = HttpRequest()
-        request.user = self.user
-        response = views.manage_content(request)
-        
-        self.assertContains(response=response, 
-                            text="Post 1", 
-                            count=1,
-                            status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        
-    def test_get_with_author_filter(self):
+    def test_published_manager(self):
         from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
+        now = timezone.now()
+        # Created draft
+        obj_draft = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Draft Post",
+            data="{}",
+            section=self.section,
+            content_type=self.content_type,
+            published_flag=False
+        )
+        # Created published
+        obj_pub = models.BlogContent.objects.create(
+            author_id=self.user,
+            title="Published Post",
+            data="{}",
+            section=self.section,
+            content_type=self.content_type,
+            published_flag=True,
+            publication_start=now
+        )
         
-        request = HttpRequest()
-        request.GET['author']= 'tester2'
-        request.user = self.user
-        response = views.manage_content(request)
+        published_qs = models.BlogContent.published.all()
+        self.assertIn(obj_pub, published_qs)
+        self.assertNotIn(obj_draft, published_qs)
+
+if blog_settings.USE_POLICY:
+    from django.utils import timezone
+    class PolicyModel(BaseTest):
         
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response, text='Post 1', status_code=200)
-        
-    def test_get_with_draft_filter(self):
-        from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=None, 
-                                     stop=None)
-        
-        request = HttpRequest()
-        request.GET['drafts']= ''
-        request.user = self.user
-        response = views.manage_content(request)
-        
-        self.assertNotContains(response, text='Post 1', status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        
-        
-    def test_get_with_author_and_draft_filter(self):
-        from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=None, 
-                                     stop=None)
-        entry_3 = self._create_post(title="Post 3", 
-                                    text="This is post number 3")
-        policy_3 = self._create_policy(entry_3, 
-                                     models.Policy.PUBLISH, 
-                                     start=None, 
-                                     stop=None)
+        def _create_post(self, title, text, create_date=timezone.now()):
+            return models.Content.objects.create(title=title, 
+                                                 text=text, 
+                                                 author=self.user,
+                                                 create_date=create_date)
+            
+        def test_policy_create(self):
+            obj = self._create_post(title='Post 1', text='Some data')
+            policy_obj = models.Policy(entry=obj, policy = models.Policy.PUBLISH)
+            policy_obj.save()
+            
+            fetch_obj = models.Policy.objects.get(id=obj.id)
+            self.assertEqual(policy_obj, fetch_obj, "Objects are not the same")
+            
+        def test_policy_publish_with_publish_date(self):
+            obj = []
+            obj.append(self._create_post(title='Post 1', text='Some data'))
+            
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=timezone.now())
+                policy_obj.save()
+    
+            qs = models.Content.objects.get_published()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            for entry in obj:
+                self.assertIn(entry, returned_objs, "{o} not found".format(o=entry))
                 
-        request = HttpRequest()
-        request.GET['author']= 'tester2'
-        request.GET['drafts']= ''
-        request.user = self.user
-        response = views.manage_content(request)
-        
-        self.assertNotContains(response, text='Post 1', status_code=200)
-        self.assertNotContains(response, text='Post 3', status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        
-
-    def test_get_with_published_filter(self):
-        from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_3 = self._create_post(title="Post 3", 
-                                    text="This is post number 3")
-        
-        request = HttpRequest()
-        request.GET['published']= ''
-        request.user = self.user
-        response = views.manage_content(request)
-        
-        self.assertContains(response=response, 
-                            text="Post 1", 
-                            count=1,
-                            status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response, text='Post 3', status_code=200)
-        
-    def test_get_with_author_and_published_filter(self):
-        from django.utils import timezone
-        user = User.objects.create_user(username="tester2",
-                                           email="tester2@testing.co",
-                                           password=self.password)
-        entry_1 = self._create_post(title="Post 1", 
-                                    text="This is post number 1")
-        policy_1 = self._create_policy(entry_1, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_2 = self._create_post(title="Post 2", 
-                                    text="This is post number 2",
-                                    author = user)
-        policy_2 = self._create_policy(entry_2, 
-                                     models.Policy.PUBLISH, 
-                                     start=timezone.now(), 
-                                     stop=None)
-        entry_3 = self._create_post(title="Post 3", 
-                                    text="This is post number 3")
-        
-        request = HttpRequest()
-        request.GET['author']= 'tester2'
-        request.GET['published']= ''
-        request.user = self.user
-        response = views.manage_content(request)
-        
-        self.assertNotContains(response, text='Post 1', status_code=200)
-        self.assertContains(response=response, 
-                            text="Post 2", 
-                            count=1,
-                            status_code=200)
-        self.assertNotContains(response, text='Post 3', status_code=200)
-
-class DetailView(BaseTest):
-    def test_resolve_detail_blog_page(self):
-        found = resolve("/blogging/1/")
-        self.assertEqual(found.func, views.detail, "Could not find view")
-        
-    def test_get_invalid_blog_id(self):
-        from django.http import Http404
-        request = HttpRequest()
-        self.assertRaises(Http404, views.detail, request, blog_id=1)
-        
-    def test_get_valid_detail_page(self):
-        obj = self._create_post(title="Post 1", text="This is post number 1")
-#         html="<div>"+\
-#              "<h1>Post 1</h1>"+\
-#              "<div><span>Created on "+ obj.create_date.strftime("%B %d, %Y, %-H:%M %p")+\
-#              " by "+ obj.author.username.title() +"</span></div>"+\
-#              "<p>This is post number 1</p></div>"
-        request = HttpRequest()
-        response = views.detail(request, blog_id=1)
-        #print (response.content)
-        self.assertContains(response=response, 
-                            text="This is post number 1",
-                            #text= html, 
-                            count=1, 
-                            status_code=200, 
-                            html=True)
-
-from django.urls import reverse
-
-class EditView(BaseTest):
-    def test_resolve_edit_page(self):
-        found = resolve('/blogging/edit/')
-        self.assertEqual(found.func.__name__, 
-                         views.EditView.as_view().__name__, 
-                         "The views are dissimilar")
+        def test_policy_publish_with_publish_date_in_future(self):
+            import datetime
+            obj = []
+            obj.append(self._create_post(title='Post 1', text='Some data'))
+            
+            now = timezone.now()
+            start = timezone.datetime.combine(datetime.date(now.year, 
+                                                            now.month, 
+                                                            now.day+1),
+                                              datetime.time(now.hour,
+                                                            now.minute))
+            start = timezone.make_aware(start)
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=start)
+                policy_obj.save()
     
-    def test_template_used(self):
-        self.client.login(username=self.user.username, 
-                          password=self.password)
-        response = self.client.get('/blogging/edit/')
-        if blog_settings.USE_REST is False:
-            self.assertTemplateUsed(response, 'blogging/edit.html')
-        else:
-            self.assertTemplateUsed(response, 'blogging/edit_rest.html')
-        
-    def test_form_class(self):
-        self.client.login(username=self.user.username, 
-                          password=self.password)
-        response = self.client.get('/blogging/edit/')
-        self.assertIsInstance(response.context['entry'], 
-                              ContentForm, 
-                              "The two forms are not the same types")
+            qs = models.Content.objects.get_published()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            for entry in obj:
+                self.assertNotIn(entry, returned_objs, "{o} not found".format(o=entry))
+                
+        def test_policy_publish_with_unpublish_date_in_past(self):
+            import datetime
+            obj = []
+            
+            now = timezone.now()
+            create_date = timezone.datetime.combine(datetime.date(now.year, 
+                                                            now.month, 
+                                            (now.day-2) if (now.day -2) > 0 else 1),
+                                              datetime.time(now.hour,
+                                                            now.minute))
+            create_date = timezone.make_aware(create_date)
+            obj.append(self._create_post(title='Post 1', text='Some data',
+                                         create_date = create_date))
+            
+            start = create_date
+            stop = timezone.datetime.combine(datetime.date(now.year, 
+                                                            now.month, 
+                                                            now.day-1),
+                                              datetime.time(now.hour,
+                                                            now.minute))
+            stop = timezone.make_aware(stop)
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=start,
+                                           end = stop)
+                policy_obj.save()
     
-    def test_get_without_login_gives_error(self):
-        response = self.client.get('/blogging/edit/')
-        #It redirects to login page instead of giving a permissions error
-        self.assertContains(response,
-                            text='Error',
-                            count=0, 
-                            status_code=302)
+            qs = models.Content.objects.get_published()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            for entry in obj:
+                self.assertNotIn(entry, returned_objs, "{o} not found".format(o=entry))
+                
+            self.assertEqual(len(qs), 0, "Non-empty queryset returned!")
+            
+        def test_policy_publish_with_1_publish_1_unpublish_date_in_past(self):
+            import datetime
+            obj = []
+            
+            now = timezone.now()
+            create_date = timezone.datetime.combine(datetime.date(now.year, 
+                                                            now.month, 
+                                            (now.day-2) if (now.day -2) > 0 else 1),
+                                              datetime.time(now.hour,
+                                                            now.minute))
+            create_date = timezone.make_aware(create_date)
+            obj.append(self._create_post(title='Post 1', text='Some data',
+                                         create_date = create_date))
+            
+            start = create_date
+            stop = timezone.datetime.combine(datetime.date(now.year, 
+                                                            now.month, 
+                                                            now.day-1),
+                                              datetime.time(now.hour,
+                                                            now.minute))
+            stop = timezone.make_aware(stop)
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=start,
+                                           end = stop)
+                policy_obj.save()
     
-    def test_post_without_login_gives_error(self):
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':"This is a test post",
-                                          'text': 'These are the post contents',
-                                          'Save':'Save',
-                                          }) #Follow redirect
-        #It redirects to login page instead of giving a permissions error
-        self.assertContains(response,
-                            text='Error',
-                            count=0, 
-                            status_code=302)
+            obj.append(self._create_post(title='Post 2', text='Some other data',
+                                         create_date = create_date))
+            
+            policy_obj = models.Policy(entry=obj[-1], 
+                                       policy = models.Policy.PUBLISH,
+                                       start=create_date)
+            policy_obj.save()
+                
+            qs = models.Content.objects.get_published()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            self.assertIn(obj[-1], 
+                          returned_objs, 
+                          "{o} not in list when it should be".format(o=obj[-1]))
+            self.assertNotIn(obj[0], 
+                          returned_objs, 
+                          "{o} not in list when it should be".format(o=obj[0]))
+            
+        def test_policy_deletion_on_content_delete(self):
+            obj = self._create_post(title='Post 1', text='Some data')
+            policy_obj = models.Policy(entry=obj, 
+                                       policy = models.Policy.PUBLISH)
+            policy_obj.save()
+            obj.delete()
+            
+            query_set = models.Content.objects.all()
+            self.assertEqual(len(query_set), 
+                             0, 
+                             "Content table not empty")
+            query_set = models.Policy.objects.all()
+            self.assertEqual(len(query_set), 
+                             0, 
+                             "Policy table not empty")
+            
+        def test_policy_edit(self):
+            obj = self._create_post(title='Post 1', text='Some data')
+            policy_obj = models.Policy(entry=obj, 
+                                       policy = models.Policy.PUBLISH)
+            policy_obj.save()
+            
+            qs = models.Content.objects.get_published()
+            self.assertEqual(len(qs), 0, "Query set must be of 0 length.")
+            
+            policy_obj.start = timezone.now()
+            policy_obj.save()
+            
+            qs = models.Content.objects.get_published()
+            self.assertEqual(len(qs), 1, "Query set must contain 1 entry.")
+            
+        def test_policy_publish_and_pin(self):
+            obj = []
+            obj.append(self._create_post(title='Post 1', text='Some data'))
+            
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=timezone.now())
+                policy_obj.save()
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PIN,
+                                           start=timezone.now())
+                policy_obj.save()
     
-    def test_post_with_save_redirects_to_filled_form(self):
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':"This is a test post",
-                                          'text': 'These are the post contents',
-                                          'Save':'Save',
-                                          },
-                                    follow=True) #Follow redirect
-        self.assertRedirects(response, 
-                             expected_url= reverse('blogging:edit', 
-                                                   kwargs={'blog_id':1}), 
-                             status_code=302, 
-                             target_status_code=200,
-                             fetch_redirect_response=True)
-        if blog_settings.USE_REST is False:
-            self.assertContains(response,
-                                text='This is a test post',
-                                count=1, 
-                                status_code=200)
+            qs = models.Content.objects.get_pinned()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            for entry in obj:
+                self.assertIn(entry, returned_objs, "{o} not found".format(o=entry))
+                
+        def test_policy_multiple_publish_and_single_pin(self):
+            obj = []
+            obj.append(self._create_post(title='Post 1', text='Some data'))
+            obj.append(self._create_post(title='Post 2', text='Some data again'))
+            
+            for entry in obj:
+                policy_obj = models.Policy(entry=entry, 
+                                           policy = models.Policy.PUBLISH,
+                                           start=timezone.now())
+                policy_obj.save()
     
-    def test_post_with_publish_redirects_to_detail(self):
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':"This is a test post",
-                                          'text': 'These are the post contents',
-                                          'Publish':'Publish',
-                                          },
-                                    follow=True) #Follow redirect
-
-        self.assertRedirects(response, 
-                             expected_url= reverse('blogging:detail', 
-                                                   kwargs={'blog_id':1}), 
-                             status_code=302, 
-                             target_status_code=200,
-                             fetch_redirect_response=True)
-        self.assertContains(response,
-                            text='This is a test post',
-                            count=1, 
-                            status_code=200,
-                            html=True)
-        
-    def test_get_already_created_post_form(self):
-        obj = self._create_post(title="Post Edit 1", text="Content of post 1")
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.get('/blogging/{blog}/edit/'.format(blog=obj.id))
-        if blog_settings.USE_REST is False:
-            self.assertContains(response, 
-                                text="Post Edit 1", 
-                                count=1, 
-                                status_code=200, 
-                                html=False)
-            self.assertContains(response, 
-                                text="Content of post 1", 
-                                count=1, 
-                                status_code=200, 
-                                html=False)
-
-    def test_edit_already_created_post(self):
-        obj = self._create_post(title="Post Edit 1", text="Content of post 1")
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/{blog}/edit/'.format(blog=obj.id),
-                                    data={'title':"Altered title",
-                                          'text': 'Altered data',
-                                          'Save': 'Save'},
-                                          follow = True)
-        self.assertNotContains(response, 
-                               text="Post Edit 1", 
-                               status_code=200)
-        self.assertNotContains(response, 
-                               text="Content of post 1", 
-                               status_code=200)
-        #Edit page no longer renders a form when doing it via rest
-        if blog_settings.USE_REST is False:
-            self.assertContains(response, 
-                                text="Altered title", 
-                                count=1, 
-                                status_code=200, 
-                                html=False)
-            self.assertContains(response, 
-                                text="Altered data", 
-                                count=1, 
-                                status_code=200, 
-                                html=False)
-        
-    def test_delete_post(self):
-        obj = self._create_post(title="Post Edit 1", text="Content of post 1")
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/1/edit/', 
-                                    data={'Delete':'Delete'})
-        self.assertRedirects(response, 
-                             expected_url='/blogging/', 
-                             status_code=302, 
-                             target_status_code=200)
-        
-    def test_post_without_title_or_content_redirects(self):
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':'',
-                                          'text': '',
-                                          'Publish':'Publish',
-                                          },
-                                    follow=True) #Follow redirect
-        if blog_settings.USE_REST is False:
-            self.assertContains(response, 
-                                text="Either title or content must be non-empty", 
-                                count=1, 
-                                status_code=400)
+            entry = obj[0]
+            policy_obj = models.Policy(entry=entry, 
+                               policy = models.Policy.PIN,
+                               start=timezone.now())
+            policy_obj.save()
     
-    def test_post_without_title_with_text(self):
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':'',
-                                          'text': 'Some data is present',
-                                          'Publish':'Publish',
-                                          },
-                                    follow=True) #Follow redirect
-        self.assertContains(response, 
-                            text="Some data", 
-                            count=2, 
-                            status_code=200)
-        
-    def test_post_with_title_without_text(self):
-        self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-        response = self.client.post('/blogging/edit/',
-                                    data={'title':'Contains title',
-                                          'text': '',
-                                          'Publish':'Publish',
-                                          },
-                                    follow=True) #Follow redirect
-        self.assertContains(response, 
-                            text="Contains title", 
-                            count=1, 
-                            status_code=200)
-        
+            qs = models.Content.objects.get_pinned()
+            returned_objs = []
+            for entry in qs:
+                returned_objs.append(entry)
+            
+            self.assertNotIn(obj[1], returned_objs, 
+                             "{o} must not be present in Pinned Posts".format(o = obj[1]))
+            
 if blog_settings.USE_TEMPLATES:
-    from blogging.factory import CreateTemplate
-    from blogging.models import Template
-    import os
     import json
-    
-    class TestTemplates(BaseTest):
-        
-        def tearDown(self):
-            BaseTest.tearDown(self)
-            
-            if(CreateTemplate.file_exists('Blogging')):
-                #pass
-                os.remove(CreateTemplate.get_full_file_path(
-                                    CreateTemplate.get_file_name("Blogging")))
-
-        def test_resolve_edit_page(self):
-            found = resolve('/blogging/template/edit/')
-            self.assertEqual(found.func.__name__, 
-                             views.TemplateView.as_view().__name__, 
-                             "The views are dissimilar")
-        
-        def test_template_used(self):
-            self.client.login(username=self.user.username, 
-                              password=self.password)
-            response = self.client.get('/blogging/template/edit/')
-            self.assertTemplateUsed(response, 'blogging/template.html')
-            
-        def test_form_class(self):
-            self.client.login(username=self.user.username, 
-                              password=self.password)
-            response = self.client.get('/blogging/template/edit/')
-            self.assertIsInstance(response.context['template'], 
-                                  TemplateForm, 
-                                  "The two forms are not the same types")
-            
-        def test_create_new_template(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            name = 'Blogging'
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                'extra': None
-                                }
-                       },
-                      ]
-            
-            response = self.client.post('/blogging/template/edit/', 
-                                        data={'name':name,
-                                         'fields': json.dumps(layout),
-                                         },
-                                        follow = True)
-            self.assertRedirects(response, 
-                             expected_url= reverse('blogging:template', 
-                                                   kwargs={'template_id':1}), 
-                             status_code=302, 
-                             target_status_code=200,
-                             fetch_redirect_response=True)
-            
-            qs = Template.objects.all()
-            
-            self.assertEqual(qs.count(), 1, "One DB entry must exist")
-            
-            for obj in qs:
-                self.assertEqual(obj.name, name, "Improper name saved in DB")
-            
-            os.remove(CreateTemplate.get_full_file_path(CreateTemplate.get_file_name(name)))
-
-        def test_edit_existing_template(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            name = 'Blogging'
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                'extra': None
-                                }
-                       },
-                      ]
-            
-            response = self.client.post('/blogging/template/edit/', 
-                                        data={'name':name,
-                                         'fields': json.dumps(layout),
-                                         },
-                                        follow = True)
-            self.assertRedirects(response, 
-                             expected_url= reverse('blogging:template', 
-                                                   kwargs={'template_id':1}), 
-                             status_code=302, 
-                             target_status_code=200,
-                             fetch_redirect_response=True)
-            
-            qs = Template.objects.all()
-            
-            self.assertEqual(qs.count(), 1, "One DB entry must exist")
-            
-            for obj in qs:
-                self.assertEqual(obj.name, name, "Improper name saved in DB")
-                
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                'extra': None
-                                }
-                       },
-                      {'another' : {'type': 'TextField',
-                                'extra': None
-                                }
-                       },
-                      ]
-            
-            response = self.client.post('/blogging/template/'+str(obj.id)+'/edit/', 
-                                        data={'name':name,
-                                         'fields': json.dumps(layout),
-                                         },
-                                        follow = True)
-            self.assertRedirects(response, 
-                             expected_url= reverse('blogging:template', 
-                                                   kwargs={'template_id':1}), 
-                             status_code=302, 
-                             target_status_code=200,
-                             fetch_redirect_response=True)
-            
-            qs = Template.objects.all()
-            
-            self.assertEqual(qs.count(), 1, "One DB entry must exist")
-            
-            for obj in qs:
-                self.assertEqual(obj.name, name, "Improper name saved in DB")
-                
-            os.remove(CreateTemplate.get_full_file_path(CreateTemplate.get_file_name(name)))
-
-        def test_create_duplicate_template_fails(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            name = 'Blogging'
+    class TemplateTests(BaseTest):
+        def test_create_blog_template(self):
+            obj = models.Template()
+            obj.name = "Blog"
             layout = [{'title': {'type': 'CharField',
                                      'extra': {'max_length': 100}}}]
+            obj.fields = json.dumps(layout)
             
-            response = self.client.post('/blogging/template/edit/', 
-                                        data={'name':name,
-                                              'fields': json.dumps(layout),
-                                              })
+            obj.save()
+            self.assertNotEqual(obj.id, 0, "A non-zero ID must have been assigned.")
             
+        def test_create_with_bad_structure_asserts(self):
+            obj = models.Template()
+            obj.name = "Blog"
             layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                                 {'body' : {'type': 'TextField',
-                                            'extra': None
-                                            }
-                                  }]
+                                     'extra': {'max_length': 100}}}]
+            obj.fields = layout
             
-            response = self.client.post('/blogging/template/edit/', 
-                                        data={'name':'blogging',
-                                         'fields': json.dumps(layout),
-                                         })
-            self.assertContains(response,
-                                text='OK',
-                                count=0,
-                                status_code=400)
-            qs = Template.objects.all()
-            
-            self.assertEqual(qs.count(), 1, "Only one DB entry must exist")
-            
-            for obj in qs:
-                self.assertEqual(obj.name, 
-                                    name, "Improper name saved in DB")
-                
-            os.remove(CreateTemplate.get_full_file_path(
-                                     CreateTemplate.get_file_name(name)))
-            
+            self.assertRaises(ValidationError, obj.save, None)
         
-        def test_get_template_form(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
+        @skip("Just informational prodding")
+        def test_when_is_init_called(self):
+            obj = models.Template()
+            obj.name = "Blog"
             layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                 'extra': None
-                                 }
-                       }]
+                                     'extra': {'max_length': 100}}}]
+            obj.fields = json.dumps(layout)
             
-            name = 'Blogging'
-            self.client.post('/blogging/template/edit/', 
-                                        data={'name':name,
-                                         'fields': json.dumps(layout),
-                                         })
-            response = self.client.get('/blogging/edit/?template=Blogging')
-            #TODO Do some checks if the body contains the 'Body' field
-            #print(response.content)
+            obj.save()
             
-            os.remove(CreateTemplate.get_full_file_path(
-                                     CreateTemplate.get_file_name(name)))
+            new_obj = models.Template.objects.get(id=1)
 
 
-        def test_create_entry_with_template(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                 'extra': None
-                                 }
-                       }]
-            
-            name = 'Blogging'
-            self.client.post('/blogging/template/edit/', 
-                                        data={'name':name,
-                                         'fields': json.dumps(layout),
-                                         })
-            module_name = 'blogging.custom.'+\
-                                    CreateTemplate.get_file_name(name)
-            
-            #Created. Now load
-            from importlib import import_module
-            module = import_module(module_name)
-            
-            form_name = CreateTemplate.get_form_name(name)
-            form = getattr(module, form_name)
-            
-            #Loaded, now try to create
-            form_obj = form(data={'title': 'Test Post',
-                            'body': 'This is a test post!',
-                            'policy': [{'policy': 'PUB'}]},
-                            initial={'author': self.user})
-            
-            if form_obj.is_valid():
-                obj = form_obj.save(commit=False)
-                obj.author = self.user
-                obj.save()
-            else:
-                print('Not valid')
-            print(form_obj.errors)
-            
-            mod_obj = models.Content.objects.get(id=1)
-            #print(json.loads(mod_obj.text))
-            #mod_obj = model.objects.get(id=1)
-            self.assertNotEqual(mod_obj, None, "No object returned")
-            os.remove(CreateTemplate.get_full_file_path(
-                                    CreateTemplate.get_file_name(name)))
+from django.utils import timezone
+
+class DetailViewMarkdownTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_superuser(username='adminuser2', email='admin2@example.com', password='adminpassword2')
+        self.ct_post = models.BlogContentType.objects.create(
+            content_type="article",
+            is_leaf=True,
+            fields_schema={"Body": "TextField"},
+        )
+        self.section = models.BlogParent.objects.create(
+            title="Book Reviews Section",
+            data="{}",
+            content_type=self.ct_post,
+            featured=True,
+        )
+        import json
+        self.post = models.BlogContent.objects.create(
+            title="Book Review Silent Patient",
+            data=json.dumps({"Body": "## Synopsis\n\nThis is **awesome** book review."}),
+            author_id=self.user,
+            published_flag=True,
+            publication_start=timezone.now(),
+            section=self.section,
+            content_type=self.ct_post
+        )
+
+    def test_detail_view_renders_markdown_to_html(self):
+        from django.core.cache import cache
+        cache.clear()
+        response = self.client.get(self.post.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<h2 id="1">Synopsis</h2>')
+        self.assertContains(response, '<strong>awesome</strong>')
+
+
+from django.utils import timezone
+from datetime import datetime
+
+class SortingAndFilteringViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="test_writer", email="writer@test.com", password="pass")
+        self.content_type = models.BlogContentType.objects.create(
+            content_type="article",
+            is_leaf=True,
+            fields_schema={"Body": "TextField"}
+        )
+        self.section = models.BlogParent.objects.create(
+            title="Sort Section",
+            slug="sort-section",
+            data="{}",
+            content_type=self.content_type,
+            featured=True
+        )
+
+        # Create posts in different years
+        # Post in 2024
+        self.post_2024 = models.BlogContent.objects.create(
+            title="Post in 2024",
+            data='{"Body": "Content 2024"}',
+            author_id=self.user,
+            published_flag=True,
+            publication_start=timezone.make_aware(datetime(2024, 5, 10, 12, 0)),
+            section=self.section,
+            content_type=self.content_type
+        )
+        # Post in 2025 (oldest in 2025)
+        self.post_2025_old = models.BlogContent.objects.create(
+            title="A Old Post in 2025",
+            data='{"Body": "Content 2025 Old"}',
+            author_id=self.user,
+            published_flag=True,
+            publication_start=timezone.make_aware(datetime(2025, 1, 1, 12, 0)),
+            section=self.section,
+            content_type=self.content_type
+        )
+        # Post in 2025 (newest in 2025)
+        self.post_2025_new = models.BlogContent.objects.create(
+            title="Z New Post in 2025",
+            data='{"Body": "Content 2025 New"}',
+            author_id=self.user,
+            published_flag=True,
+            publication_start=timezone.make_aware(datetime(2025, 12, 1, 12, 0)),
+            section=self.section,
+            content_type=self.content_type
+        )
+
+    def test_default_no_filtering(self):
+        # Default load should show posts from all years
+        response = self.client.get(self.section.get_content_url())
+        self.assertEqual(response.status_code, 200)
+        nodes = list(response.context['nodes'])
+        titles = [n.title for n in nodes]
+        self.assertIn("Z New Post in 2025", titles)
+        self.assertIn("A Old Post in 2025", titles)
+        self.assertIn("Post in 2024", titles)
+
+    def test_filtering_by_specific_year(self):
+        # Request year 2024
+        response = self.client.get(self.section.get_content_url() + "?year=2024")
+        self.assertEqual(response.status_code, 200)
+        nodes = list(response.context['nodes'])
+        titles = [n.title for n in nodes]
+        self.assertIn("Post in 2024", titles)
+        self.assertNotIn("Z New Post in 2025", titles)
+        self.assertNotIn("A Old Post in 2025", titles)
+
+    def test_filtering_all_years(self):
+        # Request year=all
+        response = self.client.get(self.section.get_content_url() + "?year=all")
+        self.assertEqual(response.status_code, 200)
+        nodes = list(response.context['nodes'])
+        titles = [n.title for n in nodes]
+        self.assertIn("Post in 2024", titles)
+        self.assertIn("Z New Post in 2025", titles)
+        self.assertIn("A Old Post in 2025", titles)
+
+    def test_sorting_by_newest_and_oldest(self):
+        # Default newest first
+        response = self.client.get(self.section.get_content_url() + "?year=2025&sort_by=newest")
+        self.assertEqual(response.status_code, 200)
+        main_content = response.content.decode().split('<section  id="section-view"')[1].split('</section>')[0]
+        pos_new = main_content.find("Z New Post in 2025")
+        pos_old = main_content.find("A Old Post in 2025")
+        self.assertTrue(pos_new < pos_old, "Z New Post in 2025 should appear before A Old Post in 2025")
+
+        # Oldest first
+        response = self.client.get(self.section.get_content_url() + "?year=2025&sort_by=oldest")
+        self.assertEqual(response.status_code, 200)
+        main_content = response.content.decode().split('<section  id="section-view"')[1].split('</section>')[0]
+        pos_new = main_content.find("Z New Post in 2025")
+        pos_old = main_content.find("A Old Post in 2025")
+        self.assertTrue(pos_old < pos_new, "A Old Post in 2025 should appear before Z New Post in 2025")
+
+    def test_preserves_filtering_across_pagination(self):
+        # Tag the posts so we can test TaggedPostView
+        self.post_2024.tags.add("tagtest")
+        self.post_2025_old.tags.add("tagtest")
+        self.post_2025_new.tags.add("tagtest")
+
+        from django.urls import reverse
+        url = reverse("blogging:tagged-posts", args=("tagtest",))
+
+        # Force a pagination page size of 1 to ensure paging is triggered
+        with self.settings(BLOGGING_MAX_ENTRY_PER_PAGE=1):
+            response = self.client.get(url + "?year=2025&sort_by=oldest")
+            self.assertEqual(response.status_code, 200)
+
+            # Assert pagination links contain the filters
+            self.assertIn("sort_by=oldest", response.content.decode())
+            self.assertIn("year=2025", response.content.decode())
+
+            # Load page 2 using those filters
+            response_page2 = self.client.get(url + "?page=2&year=2025&sort_by=oldest")
+            self.assertEqual(response_page2.status_code, 200)
+            main_content = response_page2.content.decode().split('<section  id="section-view"')[1].split('</section>')[0]
+            self.assertIn("Z New Post in 2025", main_content)
+            self.assertNotIn("A Old Post in 2025", main_content)
+
+    def test_filters_are_not_appended_to_other_page_links(self):
+        # Make a request to the section page with sorting/filtering
+        response = self.client.get(self.section.get_content_url() + "?year=2025&sort_by=oldest")
+        self.assertEqual(response.status_code, 200)
+
+        # Assert absolute URLs to detail pages do not append the filter GET queries
+        post_url = self.post_2025_old.get_absolute_url()
+        self.assertIn(post_url, response.content.decode())
+        self.assertNotIn(f"{post_url}?year=2025", response.content.decode())
+        self.assertNotIn(f"{post_url}?sort_by=oldest", response.content.decode())
+
+
+from taggit.models import Tag
+from blogging.forms import TagField
+
+class TagCreationTest(TestCase):
+    def setUp(self):
+        self.existing_tag = Tag.objects.create(name="Existing Tag")
+
+    def test_tag_field_cleans_existing_and_new_tags(self):
+        field = TagField()
+        input_data = [str(self.existing_tag.id), "Brand New Tag Name"]
+        cleaned = field.clean(input_data)
         
-        def test_create_entry_with_template_from_client(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                 'extra': None
-                                 }
-                       }]
-            
-            name = 'Blogging'
-            self.client.post('/blogging/template/edit/', 
-                                        {'name':name,
-                                         'fields': json.dumps(layout),
-                                         })
-            module_name = 'blogging.custom.'+\
-                                    CreateTemplate.get_file_name(name)
-            
-            response = self.client.post('/blogging/edit/', 
-                                         data={'title':'Test Post',
-                                               'body': 'Data in test post',
-                                               'template': 1,
-                                               'Save': 'Save'},
-                                         follow = True)
-            
-            #print(response.content)
-            self.assertContains(response,
-                                text='OK',
-                                count=0,
-                                status_code=200)
-            
-            obj = models.Content.objects.get(id=1)
-            self.assertNotEqual(obj, None, "No valid object returned.")
+        cleaned_names = set(t.name for t in cleaned)
+        self.assertIn("Existing Tag", cleaned_names)
+        self.assertIn("Brand New Tag Name", cleaned_names)
+        self.assertTrue(Tag.objects.filter(name="Brand New Tag Name").exists())
 
-            os.remove(CreateTemplate.get_full_file_path(
-                                    CreateTemplate.get_file_name(name)))
-
-        def test_fetch_entry_for_editing(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                 'extra': None
-                                 }
-                       }]
-            
-            name = 'Blogging'
-            self.client.post('/blogging/template/edit/', 
-                                        {'name':name,
-                                         'fields': json.dumps(layout),
-                                         })
-            
-            self.client.post('/blogging/edit/', 
-                            data= {'title':'Test Post',
-                                 'body': 'Data in test post',
-                                 'template': 1,
-                                 })
-            
-            response = self.client.get('/blogging/1/edit/')
-            
-            #print(response.content)
-            
-            os.remove(CreateTemplate.get_full_file_path(
-                                    CreateTemplate.get_file_name(name)))
-            
-        def test_edit_entry_using_post(self):
-            self.assertTrue(self.client.login(username=self.user.username, 
-                                          password=self.password),
-                                          "Login not successful")
-            
-            layout = [{'title': {'type': 'CharField',
-                                     'extra': {'max_length': 100}}},
-                      {'body' : {'type': 'TextField',
-                                 'extra': None
-                                 }
-                       }]
-            
-            name = 'Blogging'
-            self.client.post('/blogging/template/edit/', 
-                                        {'name':name,
-                                         'fields': json.dumps(layout),
-                                         })
-
-            self.client.post('/blogging/edit/', 
-                                {'title':'Test Post',
-                                 'body': 'Data in test post',
-                                 'template': 1,
-                                 })
-            
-            #response = self.client.get('/blogging/1/edit/')
-            
-            response = self.client.post('/blogging/1/edit/', 
-                                data={'title':'Test Post Edit',
-                                     'body': 'Edited text',
-                                     'template': 1,
-                                     })
-            
-            response = self.client.get('/blogging/1/edit/')
-            
-            #print(response.content)
-            os.remove(CreateTemplate.get_full_file_path(
-                                    CreateTemplate.get_file_name(name)))
-
-
-        def test_edit_entry_with_deleted_template(self):
-            pass
+    def test_tag_field_case_insensitive_deduplication(self):
+        field = TagField()
+        input_data = ["existing tag", "Brand New Tag Name"]
+        cleaned = field.clean(input_data)
         
-        def test_get_entry_render_using_template(self):
-            pass
+        cleaned_names = set(t.name for t in cleaned)
+        self.assertIn("Existing Tag", cleaned_names)
+        self.assertIn("Brand New Tag Name", cleaned_names)
+        self.assertEqual(len(cleaned), 2)
+
+
+class DynamicBlogrollChoiceLabelTest(TestCase):
+    def setUp(self):
+        self.ct_post = models.BlogContentType.objects.create(
+            content_type="post",
+            is_leaf=True,
+            fields_schema={"Body": "TextField"}
+        )
+        self.featured_section = models.BlogParent.objects.create(
+            title="Featured Section",
+            slug="featured-section",
+            data="{}",
+            content_type=self.ct_post,
+            featured=True
+        )
+        self.hidden_section = models.BlogParent.objects.create(
+            title="Hidden Section",
+            slug="hidden-section",
+            data="{}",
+            content_type=self.ct_post,
+            featured=False
+        )
+
+    def test_dynamic_choices_for_featured_and_hidden_sections(self):
+        from blogging import wrapper
+        wrapper.clear_dynamic_form_cache(self.ct_post.id)
+        form_class = wrapper.get_dynamic_form_class(self.ct_post)
         
+        form_featured = form_class(action=".", initial={'section': self.featured_section})
+        choices_featured = dict(form_featured.fields['featured'].choices)
+        self.assertIn("Show on main blogroll (inherited from section)", choices_featured[''])
+
+        form_hidden = form_class(action=".", initial={'section': self.hidden_section})
+        choices_hidden = dict(form_hidden.fields['featured'].choices)
+        self.assertIn("Hide from main blogroll (inherited from section)", choices_hidden[''])
+

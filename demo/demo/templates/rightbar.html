@@ -1,0 +1,73 @@
+{% load blogging_tags %}
+{% load humanize %}
+<aside class="side-panel">
+
+  <!-- Filter & Sort -->
+  {% if available_years %}
+  <div class="card mb-4">
+    <div class="card-header">Filtering Options</div>
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label small text-muted fw-semibold mb-1">Year Range</label>
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center" type="button" id="sidebarYearDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="text-truncate">{% if selected_year == 'all' %}All Years{% else %}{{ selected_year }}{% endif %}</span>
+            </button>
+            <ul class="dropdown-menu w-100 bg-white border shadow-sm" style="background-color: #ffffff !important; opacity: 1 !important; z-index: 1000 !important;" aria-labelledby="sidebarYearDropdown">
+              <li><a class="dropdown-item" href="?year=all&sort_by={{ current_sort }}&amp;">All Years</a></li>
+              {% for y in available_years %}
+                <li><a class="dropdown-item" href="?year={{ y }}&sort_by={{ current_sort }}&amp;">{{ y }}</a></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small text-muted fw-semibold mb-1">Sort By</label>
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center" type="button" id="sidebarSortDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="text-truncate">{% if current_sort == 'oldest' %}Oldest first{% else %}Newest first{% endif %}</span>
+            </button>
+            <ul class="dropdown-menu w-100 bg-white border shadow-sm" style="background-color: #ffffff !important; opacity: 1 !important; z-index: 1000 !important;" aria-labelledby="sidebarSortDropdown">
+              <li><a class="dropdown-item" href="?sort_by=newest&year={% if selected_year %}{{ selected_year }}{% else %}all{% endif %}&amp;">Newest</a></li>
+              <li><a class="dropdown-item" href="?sort_by=oldest&year={% if selected_year %}{{ selected_year }}{% else %}all{% endif %}&amp;">Oldest</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!--recent articles -->
+  <div class="card">
+    <div class="card-header">Recent Posts</div>
+      <ul class="list-group list-group-flush">
+        {% get_recent_articles as articles %}
+        {% for article in articles %}
+        <li class="list-group-item media d-flex align-items-start gap-3">
+          <a href="{{ article.get_absolute_url }}" class="media-left flex-shrink-0"><img src="{{ article.get_image_url }}" alt="Link to {{ article.get_title }}" class="media-object"></a>
+          <div class="media-body flex-grow-1">
+            <h4 class="media-heading mb-1"><a href="{{ article.get_absolute_url }}" class="card-link">{{ article.get_title }}</a></h4>
+            <div class="small d-flex justify-content-between"><small><a href="{{ article.get_parent.get_content_url }}" class="card-link">{{ article.get_parent.get_menu_title }}</a></small><small>{{ article.publication_start|naturalday }}</small></div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+  <!-- Tags -->
+  <div class="card">
+    <div class="card-header">Tags</div>
+    <div class="card-body clearfix">
+      <ul class="tag-list nav nav-pills">
+      {% get_blogging_tags as tags %}
+      {% for tag in tags %}
+        <li class="nav-item small">
+          <a href="{{ tag.url }}">{{ tag.name }}</a>
+        </li>
+      {% endfor %}
+      </ul>
+    </div>
+  </div>
+</aside>

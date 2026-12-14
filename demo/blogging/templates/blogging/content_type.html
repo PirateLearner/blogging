@@ -1,0 +1,134 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}
+Manage Content Types
+{% endblock %}
+
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+{% endblock %}
+
+{% block container-open %}{% endblock %}
+{% block container-close %}{% endblock %}
+
+{% block content_blog %}
+<div class="container-fluid">
+  <div class="row">
+    {% include 'dashboard/leftbar.html' with active="create" %}
+
+    <div class="col-md-8 pT-50 mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <h2>Content Type Management</h2>
+        <a href="{% url 'blogging:add-model-content-type' 'ContentType' %}" class="btn btn-primary">
+          <span class="fa fa-plus me-1"></span> Create New Content Type
+        </a>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-dark text-white text-serif">
+          <h5 class="mb-0 py-1">Select Content Type</h5>
+        </div>
+        <div class="card-body py-4">
+          <form action="." id="id-ContentTypeForm" method="post">
+            {% csrf_token %}
+            
+            <div class="mb-4">
+              <label for="id_ContentType" class="form-label fw-bold">Select or type to search Content Type:</label>
+              {{ form.ContentType }}
+              <div class="form-text text-muted">Type to search for existing content types (e.g. Article, Book, Section).</div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" name="submit" value="next" class="btn btn-success px-4 py-2 fw-bold">
+                <span class="fa fa-arrow-right me-1"></span> Next (Create Post)
+              </button>
+              
+              {% if request.user.is_staff %}
+                <button type="button" id="btn-edit-type" class="btn btn-warning px-4 py-2 fw-bold text-dark">
+                  <span class="fa fa-edit me-1"></span> Edit Template & Schema
+                </button>
+                
+                <button type="button" id="btn-delete-type" class="btn btn-danger px-4 py-2 fw-bold">
+                  <span class="fa fa-trash me-1"></span> Delete Content Type
+                </button>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form action="." method="post" id="delete-form">
+        {% csrf_token %}
+        <input type="hidden" name="ContentType" id="delete-content-type-id">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="deleteConfirmModalLabel">Confirm Deletion</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body py-4">
+          <p class="mb-0 fs-5">Are you sure you want to delete the content type <strong class="text-danger" id="delete-content-type-name"></strong>?</p>
+          <p class="text-muted small mt-2 mb-0">Warning: This action is irreversible, and custom template/schema files will be deleted from database.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" name="submit" value="delete" class="btn btn-danger px-4">Yes, Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+  $(document).ready(function() {
+      // Initialize Select2 searchable dropdown
+      $('#id_ContentType').select2({
+          placeholder: "Select or type to search content type..."
+      });
+
+      // Handle Edit Action
+      $('#btn-edit-type').click(function() {
+          var selectedId = $('#id_ContentType').val();
+          if (selectedId) {
+              var editUrl = "{% url 'blogging:edit-content-type' 0 %}".replace('/0/', '/' + selectedId + '/');
+              window.location.href = editUrl;
+          } else {
+              alert("Please select a Content Type first.");
+          }
+      });
+
+      // Handle Delete Modal Action
+      $('#btn-delete-type').click(function() {
+          var selectedVal = $('#id_ContentType').val();
+          var selectedText = $('#id_ContentType option:selected').text();
+          if (selectedVal) {
+              $('#delete-content-type-id').val(selectedVal);
+              $('#delete-content-type-name').text(selectedText);
+              
+              var myModal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
+              myModal.show();
+          } else {
+              alert("Please select a Content Type first.");
+          }
+      });
+  });
+</script>
+{% endblock %}
+
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+
+{% block section_menu %}{% endblock %}

@@ -1,0 +1,128 @@
+{% load tz %}
+<form method="post" action="#" id="drafts-form">
+	{% csrf_token %}
+	<input type="hidden" name="action" value="Delete">
+	<div class="card border-0 shadow-sm">
+		<div class="card-header bg-dark text-white text-serif py-3 d-flex justify-content-between align-items-center">
+			<h5 class="mb-0">My Drafts</h5>
+			{% if drafts|length > 0 %}
+				<button type="button" class="btn btn-sm btn-danger d-none" id="btn-delete-selected">
+					<i class="fa fa-trash me-1"></i> Delete Selected
+				</button>
+			{% endif %}
+		</div>
+		<div class="card-body p-0">
+			{% if not drafts|length > 0 %}
+				<div class="text-center py-5 text-muted px-4">
+					<span class="fa fa-folder-o fa-3x mb-3 d-block text-secondary"></span>
+					<h5 class="text-serif text-dark mb-2">No Drafts Found</h5>
+					<p class="small mb-0 text-muted">You don't have any ongoing drafts. Create a post to start writing!</p>
+				</div>
+			{% else %}
+				{% if drafts|length > 10 %}
+					<div class="alert alert-warning m-3 border-0 shadow-sm" role="alert">
+						<span class="fa fa-exclamation-circle me-2"></span>It seems you have quite a few drafts. Time to wrap some up and publish!
+					</div>
+				{% endif %}
+				<div class="table-responsive">
+					<table class="table table-hover align-middle mb-0">
+						<thead class="table-light">
+							<tr>
+								<th class="ps-4" style="width: 40px;"><input type="checkbox" id="checkall_drafts" class="checkbox"></th>
+								<th>Title</th>
+								<th>Section</th>
+								<th class="text-end pe-4">Last Updated</th>
+							</tr>
+						</thead>
+						<tbody>
+							{% for el in drafts %}
+								<tr>
+									<td class="ps-4">
+										<input type="checkbox" name="selection" value="{{ el.id }}" class="checkbox draft-checkbox">
+									</td>
+									<td>
+										<a href="{% url 'blogging:edit-post' el.id %}" class="fw-semibold text-decoration-none text-dark">{{ el.get_title }}</a>
+									</td>
+									<td>
+										<span class="badge bg-light text-dark border">{{ el.get_parent.get_menu_title }}</span>
+									</td>
+									<td class="text-end pe-4 text-muted small" title="{{ el.last_modified }}">
+										{{ el.get_modified_time }}
+									</td>
+								</tr>
+							{% endfor %}
+						</tbody>
+					</table>
+				</div>
+			{% endif %}
+		</div>
+		{% if drafts.has_other_pages %}
+			<div class="card-footer bg-white border-top-0 pt-3">
+				<nav class="page-pagination">
+					{% include "pagination.html" with obj_list=drafts getvars=getvars only %}
+				</nav>
+			</div>
+		{% endif %}
+	</div>
+</form>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteDraftsModal" tabindex="-1" aria-labelledby="deleteDraftsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="deleteDraftsModalLabel">Confirm Deletion</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-4">
+        <p class="mb-0 fs-5">Are you sure you want to delete the selected drafts?</p>
+        <p class="text-muted small mt-2 mb-0">This action is permanent and cannot be undone!</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger px-4" id="confirm-delete-btn">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  $(document).ready(function() {
+      // Toggle delete button visibility based on selection
+      function toggleDeleteButton() {
+          var checkedCount = $('.draft-checkbox:checked').length;
+          if (checkedCount > 0) {
+              $('#btn-delete-selected').removeClass('d-none');
+          } else {
+              $('#btn-delete-selected').addClass('d-none');
+          }
+      }
+
+      // Check all drafts checkbox
+      $('#checkall_drafts').click(function() {
+          $('.draft-checkbox').prop('checked', this.checked);
+          toggleDeleteButton();
+      });
+
+      // Individual checkbox click
+      $('.draft-checkbox').click(function() {
+          if ($('.draft-checkbox:checked').length === $('.draft-checkbox').length) {
+              $('#checkall_drafts').prop('checked', true);
+          } else {
+              $('#checkall_drafts').prop('checked', false);
+          }
+          toggleDeleteButton();
+      });
+
+      // Show delete confirmation modal
+      $('#btn-delete-selected').click(function() {
+          var myModal = new bootstrap.Modal(document.getElementById('deleteDraftsModal'));
+          myModal.show();
+      });
+
+      // Submit form on confirmation
+      $('#confirm-delete-btn').click(function() {
+          $('#drafts-form').submit();
+      });
+  });
+</script>

@@ -1,0 +1,65 @@
+{% load humanize %}
+<section id="section-view" class="col-md-8 col-sm-12 mb-4">
+  {% if nodes|length > 0 %}
+    <div id="sectionCarousel" class="carousel slide shadow rounded overflow-hidden mb-4" data-bs-ride="carousel">
+      <div class="carousel-indicators">
+        {% for node in nodes %}
+          <button type="button" data-bs-target="#sectionCarousel" data-bs-slide-to="{{ forloop.index0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Slide {{ forloop.counter }}"></button>
+        {% endfor %}
+      </div>
+      <div class="carousel-inner" style="height: 400px;">
+        {% for node in nodes %}
+          <div class="carousel-item h-100 {% if forloop.first %}active{% endif %}">
+            {% if node.get_image_url %}
+              <img src="{{ node.get_image_url }}" class="d-block w-100 h-100 object-fit-cover filter-brightness" alt="{{ node.title }}">
+            {% else %}
+              <div class="d-block w-100 h-100 bg-gradient-warm d-flex align-items-center justify-content-center">
+                <div class="text-center text-muted p-4">
+                  <span class="fa fa-newspaper-o fa-3x mb-2 d-block"></span>
+                  <span class="text-serif fs-4">{{ node.title }}</span>
+                </div>
+              </div>
+            {% endif %}
+            <div class="carousel-overlay"></div>
+            <div class="carousel-caption d-flex flex-column justify-content-center h-100 text-start px-4" style="bottom: 0; left: 10%; right: 10%;">
+              <span class="badge bg-primary mb-2 text-uppercase tracking-wider small align-self-start">Featured</span>
+              <h2 class="text-serif display-6 mb-2">
+                <a href="{{ node.get_absolute_url }}" class="text-white text-decoration-none hover-underline">{{ node.title }}</a>
+              </h2>
+              <p class="lead text-light small-desc mb-3 d-none d-md-block">{{ node.get_summary|truncatewords:25 }}</p>
+              <div class="carousel-meta text-light-muted small mb-3">
+                <span class="fa fa-calendar-o me-1"></span>{{ node.publication_start|naturalday }}
+                {% if node.get_tags %}
+                  <span class="mx-2">|</span>
+                  {% for tag in node.get_tags|slice:":3" %}
+                    <span class="me-1">#{{ tag.name }}</span>
+                  {% endfor %}
+                {% endif %}
+              </div>
+              <div>
+                <a href="{{ node.get_absolute_url }}" class="btn btn-light text-primary fw-bold px-4 py-2">Read Article</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <button class="carousel-control-prev" type="button" data-bs-target="#sectionCarousel" data-bs-slide="prev">
+        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Previous</span>
+      </button>
+      <button class="carousel-control-next" type="button" data-bs-target="#sectionCarousel" data-bs-slide="next">
+        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Next</span>
+      </button>
+    </div>
+  {% else %}
+    {% include 'under_construction.html' %}
+  {% endif %}
+
+  {% if nodes.paginator.count > max_entry %}
+    <nav class="page-pagination">
+      {% include "pagination.html" with obj_list=nodes getvars=getvars only %}
+    </nav>
+  {% endif %}
+</section>
+

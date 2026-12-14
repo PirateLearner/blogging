@@ -1,0 +1,287 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}
+Edit Content Type: {{ content_type.content_type|capfirst }}
+{% endblock %}
+
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+{% endblock %}
+
+{% block container-open %}{% endblock %}
+{% block container-close %}{% endblock %}
+
+{% block content_blog %}
+<div class="container-fluid">
+  <div class="row">
+    {% include 'dashboard/leftbar.html' with active="create" %}
+
+    <div class="col-md-8 pT-50 mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <h2>Modify Content Type: <span class="text-primary">{{ content_type.content_type|capfirst }}</span></h2>
+        <a href="{% url 'blogging:content-type' %}" class="btn btn-outline-secondary btn-sm">
+          <span class="fa fa-arrow-left me-1"></span> Back to List
+        </a>
+      </div>
+
+      <form action="." method="post" class="form-horizontal">
+        {% csrf_token %}
+
+        <!-- Fields Layout Configuration Card -->
+        <div class="card mb-4 border-0 shadow-sm">
+          <div class="card-header bg-primary text-white text-serif">
+            <h5 class="mb-0 py-1 text-white">Fields Layout & Ordering Configuration</h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">
+              Use the up/down buttons to reorder fields. Adjust widths and alignments. The system automatically compiles this to Bootstrap 5 grid rows in the custom template below upon saving.
+            </p>
+            
+            {{ content_type.layout_schema|json_script:"layout-data" }}
+            <input type="hidden" name="layout_schema" id="layout_schema_input" value="">
+            
+            <div class="table-responsive">
+              <table class="table table-hover align-middle" id="layout-builder-table">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 60px;">Order</th>
+                    <th>Field Name</th>
+                    <th>Field Type</th>
+                    <th>Width (Bootstrap Grid)</th>
+                    <th>Text Alignment</th>
+                    <th class="text-end" style="width: 120px;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="layout-builder-tbody">
+                  <!-- Generated dynamically via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-4 border-0 shadow-sm">
+          <div class="card-header bg-dark text-white text-serif">
+            <h5 class="mb-0 py-1 text-white">Custom Template Layout</h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small">
+              This template determines how posts of this content type are rendered on the detail page. You can use standard Django template syntax and access fields on the <code>content</code> variable (e.g. <code>{% templatetag openvariable %} content.your_field_name {% templatetag closevariable %}</code>).
+            </p>
+            {{ form.custom_template.errors }}
+            <div class="form-group mb-3">
+              {{ form.custom_template }}
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-header bg-secondary text-white text-serif">
+                <h5 class="mb-0 py-1">Existing Fields</h5>
+              </div>
+              <div class="card-body">
+                <p class="text-muted small mb-3">The default fields (Title, Section/Parent, Tags) are always included.</p>
+                {% if content_type.fields_schema %}
+                  <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                      <thead>
+                        <tr>
+                          <th>Field Name</th>
+                          <th>Field Type</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for name, type in content_type.fields_schema.items %}
+                          <tr>
+                            <td class="font-monospace"><code>{{ name }}</code></td>
+                            <td><span class="badge bg-secondary-subtle text-secondary">{{ type }}</span></td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                {% else %}
+                  <div class="alert alert-light text-center py-4">No custom fields defined.</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+              <div class="card-header bg-secondary text-white text-serif">
+                <h5 class="mb-0 py-1">Add New Schema Field</h5>
+              </div>
+              <div class="card-body">
+                <p class="text-muted small">Append a new custom field to the content type's schema definition.</p>
+                
+                <div class="form-group mb-3">
+                  <label for="{{ form.new_field_name.id_for_label }}" class="form-label fw-bold small">{{ form.new_field_name.label }}</label>
+                  {{ form.new_field_name }}
+                  <span class="form-text text-muted small">Field name must contain only letters, numbers, and underscores (e.g., summary_text).</span>
+                </div>
+
+                <div class="form-group mb-3">
+                  <label for="{{ form.new_field_type.id_for_label }}" class="form-label fw-bold small">{{ form.new_field_type.label }}</label>
+                  {{ form.new_field_type }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group mt-3">
+          <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">
+            <span class="fa fa-save me-1"></span> Save Changes
+          </button>
+          <a class="btn btn-outline-danger px-4 py-2 ms-2" href="{% url 'blogging:content-type' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const tbody = document.getElementById("layout-builder-tbody");
+  const layoutInput = document.getElementById("layout_schema_input");
+  const form = tbody.closest("form");
+  
+  // Parse initial layout data
+  let layoutData = [];
+  try {
+    const scriptTag = document.getElementById("layout-data");
+    if (scriptTag) {
+      layoutData = JSON.parse(scriptTag.textContent);
+    }
+  } catch (e) {
+    console.error("Error parsing layout-data:", e);
+  }
+
+  const widths = [
+    { value: "col-12", label: "Full Width (col-12)" },
+    { value: "col-md-10", label: "Wide Center (col-md-10)" },
+    { value: "col-md-8", label: "Medium Center (col-md-8)" },
+    { value: "col-md-6", label: "Half Width (col-md-6)" },
+    { value: "col-md-4", label: "One-Third Width (col-md-4)" },
+    { value: "col-md-3", label: "One-Quarter Width (col-md-3)" }
+  ];
+
+  const alignments = [
+    { value: "text-start", label: "Left Aligned" },
+    { value: "text-center", label: "Centered" },
+    { value: "text-end", label: "Right Aligned" }
+  ];
+
+  function renderTable() {
+    tbody.innerHTML = "";
+    if (!layoutData || layoutData.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">No fields in layout schema.</td></tr>`;
+      return;
+    }
+
+    layoutData.forEach((item, index) => {
+      const tr = document.createElement("tr");
+      tr.dataset.index = index;
+
+      // Width options
+      let widthSelect = `<select class="form-select form-select-sm field-width">`;
+      widths.forEach(w => {
+        const selected = item.width === w.value ? "selected" : "";
+        widthSelect += `<option value="${w.value}" ${selected}>${w.label}</option>`;
+      });
+      widthSelect += `</select>`;
+
+      // Alignment options
+      let alignSelect = `<select class="form-select form-select-sm field-align">`;
+      alignments.forEach(a => {
+        const selected = item.align === a.value ? "selected" : "";
+        alignSelect += `<option value="${a.value}" ${selected}>${a.label}</option>`;
+      });
+      alignSelect += `</select>`;
+
+      // Field label/type
+      const label = item.name.replace(/_/g, ' ').toUpperCase();
+      const typeBadge = item.field_type 
+        ? `<span class="badge bg-secondary-subtle text-secondary">${item.field_type}</span>`
+        : `<span class="badge bg-info-subtle text-info">Built-in</span>`;
+
+      tr.innerHTML = `
+        <td class="text-muted fw-bold">${index + 1}</td>
+        <td><code class="text-dark font-monospace">${item.name}</code> <small class="text-muted d-block">${label}</small></td>
+        <td>${typeBadge}</td>
+        <td>${widthSelect}</td>
+        <td>${alignSelect}</td>
+        <td class="text-end">
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary btn-move-up" ${index === 0 ? 'disabled' : ''}>
+              <span class="fa fa-chevron-up"></span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-move-down" ${index === layoutData.length - 1 ? 'disabled' : ''}>
+              <span class="fa fa-chevron-down"></span>
+            </button>
+          </div>
+        </td>
+      `;
+
+      // Event listeners for selects
+      tr.querySelector(".field-width").addEventListener("change", function(e) {
+        layoutData[index].width = e.target.value;
+        updateInput();
+      });
+
+      tr.querySelector(".field-align").addEventListener("change", function(e) {
+        layoutData[index].align = e.target.value;
+        updateInput();
+      });
+
+      // Move Up/Down handlers
+      tr.querySelector(".btn-move-up").addEventListener("click", function() {
+        if (index > 0) {
+          const temp = layoutData[index];
+          layoutData[index] = layoutData[index - 1];
+          layoutData[index - 1] = temp;
+          renderTable();
+          updateInput();
+        }
+      });
+
+      tr.querySelector(".btn-move-down").addEventListener("click", function() {
+        if (index < layoutData.length - 1) {
+          const temp = layoutData[index];
+          layoutData[index] = layoutData[index + 1];
+          layoutData[index + 1] = temp;
+          renderTable();
+          updateInput();
+        }
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function updateInput() {
+    layoutInput.value = JSON.stringify(layoutData);
+  }
+
+  // Hook form submit to make sure value is set
+  form.addEventListener("submit", function() {
+    updateInput();
+  });
+
+  // Initial render
+  renderTable();
+  updateInput();
+});
+</script>
+{% endblock %}
+
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+
+{% block section_menu %}{% endblock %}

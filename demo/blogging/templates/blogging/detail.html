@@ -1,8 +1,72 @@
 {% extends "blogging/base.html" %}
-{% block content %}
-<div>
-<h1>{{ entry.title }}</h1>
-<div><span>Created on {{ entry.create_date}} by {{ entry.author|title }}</span></div>
-<p>{{ entry.text }}</p>
-</div>
+
+{% block meta %}
+{% include "meta.html" with meta=meta only %}
 {% endblock %}
+
+{% if parent %}
+{% block blog_breadcrumb %}
+{% endblock %}
+{% endif %}
+
+{% block title %}
+{{ content.title }}
+{% endblock %}
+ 
+{% block edit_content %}
+{% if request.user.is_authenticated %}
+      <li><a href="{{ nodes.get_absolute_url }}?edit=True">Edit Post</a></li>
+{% endif %}
+{% endblock %}
+  
+{% block content_blog %}
+
+{% load blogging_tags %}
+<section class="header-ribbon" id="overlay-target">
+
+	<!--<div> -->
+{% render_content content %}
+	<!-- </div> -->
+
+</section>
+<div class="article-adjunct">
+    <nav class="article-adjunct-nav">
+        <ul class="article-adjunct-nav--list">
+            <li class="nav-tab article-adjunct-nav--item active"><a href="#article-adjunct-tab-discuss"><span>Discussions</span></a></li>
+            <li class="nav-tab article-adjunct-nav--item"><a href="#article-adjunct-tab-notes"><span>Notes</span></a></li>
+        </ul>
+    </nav>
+    <div class="article-adjunct-block">
+        <div class="article-adjunct-tab" id="article-adjunct-tab-discuss">
+        </div>
+        <div class="article-adjunct-tab active comments-container" id="article-adjunct-tab-notes">
+            
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_script %}
+
+<!--<script src="{{ STATIC_URL }}js/annotation/self.js"></script>-->
+<link rel="stylesheet" href="{{ STATIC_URL }}css/overlay.css"></link>
+<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+  <script>
+    MathJax.Ajax.config.path["mhchem"] = "https://cdnjs.cloudflare.com/ajax/libs/mathjax-mhchem/3.3.2";
+    MathJax.Hub.Config({
+      showMathMenu: false,
+      TeX: {
+        extensions: [ "[mhchem]/mhchem.js" ]
+      },
+      messageStyle: "none",
+        tex2jax: {
+        preview: "none"
+      }
+    });
+
+    const preview = document.getElementsByClassName('article-body')[0];
+    MathJax.Hub.Queue(["Typeset", MathJax.Hub, preview]); // MathJax 2
+  </script>
+{% endblock %}
+

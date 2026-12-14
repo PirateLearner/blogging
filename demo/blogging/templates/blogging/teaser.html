@@ -1,0 +1,33 @@
+{% extends "blogging/base.html" %}
+
+{% comment %}  
+
+This template will include 4 major html files: section_title.html, indext_tree.html, teaser_list.html, and right_bar.html.
+
+1) One row will be taken by section_title.html. 
+2) On second row 2 columns are given to index_tree.html.
+3) On second row 8 columns are given to teaser_list.html.
+4) Remaining 2 columns are given to right_bar.html.
+
+{% endcomment %}
+
+{% block title %}
+{{ page.title }}
+{% endblock %}
+
+
+{% block content_blog %}
+<div class="row">
+  {% if section_template == 'carousel' %}
+    {% include "blogging/includes/carousel_list.html" with nodes=nodes max_entry=max_entry page=page %}
+  {% elif section_template == 'grid' %}
+    {% include "blogging/includes/grid_list.html" with nodes=nodes max_entry=max_entry page=page %}
+  {% else %}
+    {% include "blogging/includes/teaser_list.html" with nodes=nodes max_entry=max_entry page=page %}
+  {% endif %}
+<!-- Sidebar for extra information -->
+<div class="col-md-4 col-sm-12">
+  {% include 'rightbar.html' %}
+</div>
+</div>
+{% endblock %}

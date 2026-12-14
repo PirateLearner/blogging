@@ -1,0 +1,140 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+
+{% block title %}
+Create Content Type
+{% endblock %}
+
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+{% endblock %}
+
+{% block container-open %}{% endblock %}
+{% block container-close %}{% endblock %}
+
+{% block content_blog %}
+<div class="container-fluid">
+  <div class="row">
+    {% include 'dashboard/leftbar.html' with active="create" %}
+
+    <div class="col-md-8 pT-50 mb-5">
+      <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <h2>Create New Content Type</h2>
+        <a href="{% url 'blogging:content-type' %}" class="btn btn-outline-secondary btn-sm">
+          <span class="fa fa-arrow-left me-1"></span> Back to List
+        </a>
+      </div>
+
+      <form action="." id="id_content_type" method="post" class="form-horizontal">
+        {% csrf_token %}
+        {{ form1.non_field_errors }}
+        {{ formset.non_form_errors }}
+
+        <div class="card mb-4 border-0 shadow-sm">
+          <div class="card-header bg-primary text-white text-serif">
+            <h5 class="mb-0 py-1 text-white">Content Type Properties</h5>
+          </div>
+          <div class="card-body">
+            <div class="form-group mb-3">
+              <label for="{{ form1.content_type.id_for_label }}" class="form-label fw-bold small">Name of Content Type</label>
+              {{ form1.content_type }}
+              <div class="form-text text-muted small mt-1">What do you want to call this content type (e.g. Section, Article, Blog).</div>
+            </div>
+
+            <div class="form-group mb-3 card border-0 bg-light p-3">
+              <div class="form-check d-flex align-items-center">
+                {{ form1.is_leaf }}
+                <label for="{{ form1.is_leaf.id_for_label }}" class="form-check-label fw-bold ms-2 mb-0">
+                  Is leaf element?
+                </label>
+              </div>
+              <div class="form-text text-muted small mt-2">
+                <strong>Non-Leaf Elements</strong> are container types, like a <em>Book</em> which may contain <em>Chapters</em>, which may further contain <em>Sections</em>.<br>
+                <strong>Leaf Elements</strong> describe the schema of content creation - the actual elements of content (e.g., an <em>Article</em> with Summary, Detail, and Tags fields).
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-4 border-0 shadow-sm">
+          <div class="card-header bg-secondary text-white text-serif">
+            <h5 class="mb-0 py-1 text-white">Schema Fields Definition</h5>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-3">The standard <code>Title</code> field is already present automatically. Define any additional fields below.</p>
+            
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead>
+                  <tr>
+                    <th>Field Name</th>
+                    <th>Field Type</th>
+                    <th class="text-end" style="width: 100px;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="fields-tbody">
+                  {% for forms in formset.forms %}
+                  <tr id="{{ forms.prefix }}-row" class="dynamic-form">
+                    <td>
+                      {{ forms.field_name }}
+                      {{ forms.field_name.errors }}
+                    </td>
+                    <td>
+                      {{ forms.field_type }}
+                      {{ forms.field_type.errors }}
+                    </td>
+                    <td class="text-end">
+                      {% if not forloop.first %}
+                        <a id="remove-{{ forms.prefix }}-row" href="javascript:void(0)" class="delete-row btn btn-danger btn-sm">
+                          <span class="fa fa-trash"></span> Delete
+                        </a>
+                      {% else %}
+                        <span class="text-muted small">-</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {{ formset.management_form }}
+            
+            <button type="button" class="btn btn-outline-primary btn-sm add-row mt-2">
+              <span class="fa fa-plus me-1"></span> Add Property
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group mt-3">
+          <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">
+            <span class="fa fa-save me-1"></span> Create Content Type
+          </button>
+          <a class="btn btn-outline-danger px-4 py-2 ms-2" href="{% url 'blogging:content-type' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+
+{% block section_menu %}{% endblock %}
+
+{% block extra_script %}
+<script type="text/javascript" src="{% static "js/blogging/add_form.js" %}"></script>
+<script type="text/javascript">
+  $(function (){
+    $('.add-row').click(function(){
+      return addForm(this, 'form');
+    });
+    
+    $(document).on('click', '.delete-row', function(){
+      return deleteForm(this, 'form');
+    });
+  });
+</script>
+{% endblock %}

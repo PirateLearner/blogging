@@ -1,0 +1,54 @@
+{% load tz %}
+<div class="card border-0 shadow-sm">
+	<div class="card-header bg-dark text-white text-serif py-3">
+		<h5 class="mb-0">Pending for Review</h5>
+	</div>
+	<div class="card-body p-0">
+	   {% if not review|length > 0 %}
+			<div class="text-center py-5 text-muted px-4">
+				<span class="fa fa-check-circle fa-3x mb-3 d-block text-success"></span>
+				<h5 class="text-serif text-dark mb-2">Review Queue Empty</h5>
+				<p class="small mb-0 text-muted">No articles currently pending review.</p>
+			</div>
+	   {% else %}
+			{% if review|length > 10 %}
+				<div class="alert alert-warning m-3 border-0 shadow-sm" role="alert">
+					<span class="fa fa-exclamation-triangle me-2"></span>Review queue is growing. Try to review and process these submissions soon!
+				</div>
+			{% endif %}
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead class="table-light">
+						<tr>
+							<th class="ps-4">Title</th>
+							<th>Section</th>
+							<th class="text-end pe-4">Last Updated</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for el in review %}
+							<tr>
+								<td class="ps-4">
+									<a href="{{ el.get_absolute_url }}" class="fw-semibold text-decoration-none text-dark">{{ el.get_title }}</a>
+								</td>
+								<td>
+									<span class="badge bg-light text-dark border">{{ el.get_parent.get_menu_title }}</span>
+								</td>
+								<td class="text-end pe-4 text-muted small" title="{{ el.last_modified }}">
+									{{ el.get_modified_time }}
+								</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		{% endif %}
+	</div>
+	{% if review.has_other_pages %}
+		<div class="card-footer bg-white border-top-0 pt-3">
+			<nav class="page-pagination">
+				{% include "pagination.html" with obj_list=review getvars=getvars only %}
+			</nav>
+		</div>
+	{% endif %}
+</div>

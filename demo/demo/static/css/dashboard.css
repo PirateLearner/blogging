@@ -1,0 +1,96 @@
+@import "https://designmodo.github.io/Flat-UI/dist/css/flat-ui.min.css";
+@import "https://daneden.github.io/animate.css/animate.min.css";
+/*
+#wrapper {
+  -moz-transition: all 0.5s ease;
+  -o-transition: all 0.5s ease;
+  -webkit-transition: all 0.5s ease;
+  padding-left: 0;
+  transition: all 0.5s ease;
+}
+#wrapper.toggled {
+  padding-left: 220px;
+  #sidebar-wrapper {
+    width: $width1;
+  }
+  #page-content-wrapper {
+    margin-right: -220px;
+    position: absolute;
+  }
+}
+
+#sidebar-wrapper {
+  -moz-transition: all 0.5s ease;
+  -o-transition: all 0.5s ease;
+  -webkit-transition: all 0.5s ease;
+  background: #1a1a1a;
+  height: $full-height;
+  left: 220px;
+  margin-left: -220px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: all 0.5s ease;
+  width: 0;
+  z-index: 1000;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+*/
+/* make sidebar nav vertical */
+@media (min-width: 768px) {
+  .sidebar-nav .navbar .navbar-collapse {
+    padding: 0;
+    max-height: none; }
+
+  .sidebar-nav .navbar ul {
+    float: none;
+    display: block; }
+
+  .sidebar-nav .navbar li {
+    float: none;
+    display: block; }
+
+  .sidebar-nav .navbar li a {
+    padding-top: 12px;
+    padding-bottom: 12px; } }
+.sidebar .list-group {
+  display: table;
+  width: 100%; }
+  .sidebar .list-group .active {
+    color: #FFFFFF; }
+    .sidebar .list-group .active a.nav-link {
+      text-decoration: none;
+      color: inherit; }
+  .sidebar .list-group > li {
+    padding: 0.5em 1em 0.5em 1em;
+    display: table-row;
+    width: 100%; }
+    .sidebar .list-group > li.nav-item {
+      margin: 0; }
+
+.dashboard-head + * {
+  margin-top: 0; }
+
+.dashboard-panel ul.notifications-list {
+  padding-left: 0;
+  list-style: none; }
+  .dashboard-panel ul.notifications-list > li {
+    display: block; }
+.dashboard-panel form ul {
+  list-style: none;
+  padding-left: 0; }
+  .dashboard-panel form ul li {
+    display: inline-block;
+    padding: 0.2em 0.5em 0.1em 0.5em; }
+.dashboard-panel .no-curve {
+  border-radius: 0;
+  padding-bottom: 13px; }
+
+.form-check-input:checked {
+    background-color: #198754 !important;
+    border-color: #198754 !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e") !important;
+}
+
+/*# sourceMappingURL=dashboard.css.map */

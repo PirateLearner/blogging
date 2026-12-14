@@ -1,0 +1,48 @@
+{% if request.user.is_authenticated %}
+<nav class="navbar navbar-light bg-light col-md-2 sidebar navbar-expand-sm border-end shadow-sm sidebar-nav-container" id="sidebar-wrapper" role="navigation">
+  <button class="navbar-toggler d-sm-none ms-3 mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#exCollapsingNavbar2" aria-controls="exCollapsingNavbar2" aria-expanded="false" aria-label="Toggle navigation">&#9776;</button>
+
+  <div class="collapse navbar-collapse w-100" id="exCollapsingNavbar2">
+    <div class="w-100 px-2">
+
+      <!-- Section: Navigation -->
+      <div class="sidebar-heading text-uppercase text-muted small fw-bold px-3 mb-2 tracking-wider">Navigation</div>
+      <ul class="nav navbar-nav list-group mb-4 w-100">
+        <li class="nav-item list-group-item border-0 p-0">
+          <a href="/" class="nav-link px-3 py-2 text-dark d-flex align-items-center">
+            <span class="fa fa-home me-2 text-secondary sidebar-icon"></span> View Site
+          </a>
+        </li>
+        <li class="nav-item list-group-item border-0 p-0 {% if active == 'create' %}active-menu-item{% endif %}">
+          <a href="{% url 'blogging:content-type' %}" class="nav-link px-3 py-2 text-dark d-flex align-items-center">
+            <span class="fa fa-pencil me-2 text-secondary sidebar-icon"></span> Write Post
+          </a>
+        </li>
+      </ul>
+
+      <!-- Section: Administration (Staff only) -->
+      {% if request.user.is_staff %}
+        <div class="sidebar-heading text-uppercase text-muted small fw-bold px-3 mb-2 tracking-wider">Administration</div>
+        <ul class="nav navbar-nav list-group mb-4 w-100">
+          <li class="nav-item list-group-item border-0 p-0 {% if active == 'manage' %}active-menu-item{% endif %}">
+            <a href="{% url 'blogging:manage_articles' %}" class="nav-link px-3 py-2 text-dark d-flex align-items-center">
+              <span class="fa fa-files-o me-2 text-secondary sidebar-icon"></span> Manage Articles
+            </a>
+          </li>
+          <li class="nav-item list-group-item border-0 p-0 {% if active == 'manage_sections' %}active-menu-item{% endif %}">
+            <a href="{% url 'blogging:manage-sections' %}" class="nav-link px-3 py-2 text-dark d-flex align-items-center">
+              <span class="fa fa-folder-open-o me-2 text-secondary sidebar-icon"></span> Manage Sections
+            </a>
+          </li>
+          <li class="nav-item list-group-item border-0 p-0">
+            <a href="{% url 'admin:index' %}" class="nav-link px-3 py-2 text-dark d-flex align-items-center">
+              <span class="fa fa-cogs me-2 text-secondary sidebar-icon"></span> Django Admin
+            </a>
+          </li>
+        </ul>
+      {% endif %}
+
+    </div>
+  </div>
+</nav>
+{% endif %}

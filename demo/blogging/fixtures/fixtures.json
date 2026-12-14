@@ -1,0 +1,80 @@
+[
+  {
+    "pk": 10,
+    "model": "blogging.blogcontenttype",
+    "fields": {
+      "is_leaf": true,
+      "content_type": "Article"
+    }
+  },
+  {
+    "pk": 11,
+    "model": "blogging.blogcontenttype",
+    "fields": {
+      "is_leaf": false,
+      "content_type": "Section"
+    }
+  },
+  {
+    "pk": 20,
+    "model": "blogging.blogparent",
+    "fields": {
+      "parent": null,
+      "title": "Blog",
+      "content_type": 11,
+      "data": "%% Body_tag %% <p><img alt=\"\" src=\"/media/images/2015/01/08/fate.jpg\" style=\"height:288px; width:600px\" /></p>\r\n%% endtag Body_tag %%",
+      "slug": "blog",
+      "tree_id": 2,
+      "lft": 1,
+      "rght": 2,
+      "level": 0
+    }
+  },
+  {
+    "pk": 21,
+    "model": "blogging.blogparent",
+    "fields": {
+      "parent": null,
+      "title": "Articles",
+      "content_type": null,
+      "data": "%% Body_tag %% <p><img alt=\"\" src=\"/media/images/2015/01/08/1168-afun-gi.jpg\" style=\"height:400px; width:300px\" /></p>\r\n%% endtag Body_tag %%",
+      "slug": "articles",
+      "tree_id": 3,
+      "lft": 1,
+      "rght": 2,
+      "level": 0
+    }
+  },
+  {
+    "pk": 1,
+    "model": "taggit.tag",
+    "fields": {
+      "name": "Article",
+      "slug": "article"
+    }
+  },
+  {
+    "pk": 2,
+    "model": "taggit.tag",
+    "fields": {
+      "name": "Speech",
+      "slug": "speech"
+    }
+  },
+  {
+    "pk": 3,
+    "model": "taggit.tag",
+    "fields": {
+      "name": "Martin Luther King",
+      "slug": "martin-luther-king"
+    }
+  },
+  {
+    "pk": 4,
+    "model": "taggit.tag",
+    "fields": {
+      "name": "Articles",
+      "slug": "articles"
+    }
+  }
+]

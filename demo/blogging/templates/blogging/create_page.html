@@ -1,0 +1,535 @@
+{% extends "blogging/base.html" %}
+{% load static %}
+{% block extra_script %}
+<link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}admin/css/forms.css"/>
+<link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}admin/css/widgets.css"/>
+<script type="text/javascript" src="{{ STATIC_URL }}js/mathjax.js"></script>
+<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+<script>
+  MathJax.Ajax.config.path["mhchem"] = "https://cdnjs.cloudflare.com/ajax/libs/mathjax-mhchem/3.3.2";
+  MathJax.Hub.Config({
+    showMathMenu: false,
+    TeX: {
+      extensions: [ "[mhchem]/mhchem.js" ]
+    }, 
+    messageStyle: "none",
+      tex2jax: {
+      preview: "none"
+    }
+  });
+</script>
+{% comment %}
+
+<script type="text/javascript" src="/admin/jsi18n/"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/core.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/admin/RelatedObjectLookups.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/jquery.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/jquery.init.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/actions.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/calendar.js"></script>
+<script type="text/javascript" src="{{ STATIC_URL }}admin/js/admin/DateTimeShortcuts.js"></script>
+
+{% endcomment %}
+
+{{ form.media }}
+
+<script>
+  $(document).ready(function() {
+      if ($('.select2-tags').length) {
+          $('.select2-tags').select2({
+              placeholder: "Select or search tags...",
+              allowClear: true,
+              tags: true,
+              tokenSeparators: [','],
+              width: '100%'
+          });
+
+          // Sync popular tags UI state
+          function updatePopularTagsUI() {
+              var selectElement = $('.select2-tags');
+              var currentValues = selectElement.val() || [];
+              $('.btn-popular-tag').each(function() {
+                  var tagId = $(this).data('id').toString();
+                  if (currentValues.indexOf(tagId) !== -1) {
+                      $(this).removeClass('btn-outline-secondary').addClass('btn-secondary text-white');
+                  } else {
+                      $(this).removeClass('btn-secondary text-white').addClass('btn-outline-secondary');
+                  }
+              });
+          }
+
+          $('.select2-tags').on('change', updatePopularTagsUI);
+
+          // Handle popular tag clicking (toggle select/deselect)
+          $('.btn-popular-tag').click(function() {
+              var tagId = $(this).data('id').toString();
+              var selectElement = $('.select2-tags');
+              var currentValues = selectElement.val() || [];
+              var index = currentValues.indexOf(tagId);
+              if (index === -1) {
+                  currentValues.push(tagId);
+              } else {
+                  currentValues.splice(index, 1);
+              }
+              selectElement.val(currentValues).trigger('change');
+          });
+
+          // Run initial sync
+          updatePopularTagsUI();
+      }
+  });
+</script>
+{% endblock %}
+{% block styles %}
+<link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
+<link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+{% endblock %}
+{% block container-open %}
+{% endblock %}
+{% block container-close %}
+{% endblock %}
+{% block title %}
+Create Content - Phase-2
+{% endblock %}
+
+
+{% block content_blog %}
+<div class="container-fluid clearfix" >
+    <div class="row">
+	    {% include 'dashboard/leftbar.html' with active="create" %}
+
+    	<div id="page-content-wrapper" class="col-md-10 dashboard-panel">
+    		{% if success %}
+    		
+    		<h1> Save Success! Thank You For Time. </h1> 
+    		
+    		
+    		{% else %}
+    		
+        <form  action="{{ form.action }}" id="id-DefaultblogForm" class="form-horizontal mt-4" method="post" >
+          {{ form.non_field_errors }}
+          {% csrf_token %}
+          {% for field in form.visible_fields %}
+           <div class="row mb-3 align-items-start">
+    	      {{ field.errors }}
+    	      <label for="{{ field.id_for_label }}" class="col-sm-2 col-form-label fw-semibold text-sm-start">{{ field.label }}</label>
+    	      <div class="col-sm-10">
+    	      {{ field }}  
+    	      
+    	      {% if field.name == 'tags' %}
+    	        {% load blogging_tags %}
+    	        {% get_popular_tags as popular_tags %}
+    	        {% if popular_tags %}
+    	        <div class="mt-2">
+    	          <span class="text-muted small d-block mb-1">Frequently Used Tags:</span>
+    	          <div class="d-flex flex-wrap gap-1">
+    	            {% for tag in popular_tags %}
+    	              <button type="button" class="btn btn-sm btn-outline-secondary btn-popular-tag rounded-pill px-2.5 py-0.5" data-id="{{ tag.id }}" data-name="{{ tag.name }}">
+    	                #{{ tag.name }}
+    	              </button>
+    	            {% endfor %}
+    	          </div>
+    	        </div>
+    	        {% endif %}
+    	      {% endif %}
+
+    	      {% if field.help_text %}
+    	      <p class="help text-muted small mt-1">{{ field.help_text|safe }}</p>
+    	      {% endif %}
+    	  	  </div>
+          </div>
+          {% endfor %}
+          {% for hidden in form.hidden_fields %}
+    	  {{ hidden }}
+    	  {% endfor %}
+          <div class="row mt-4">
+            <div class="offset-sm-2 col-sm-10 d-flex flex-column flex-sm-row gap-2">
+              <button type="submit" name="submit" value="Publish" class="btn btn-success px-4 py-2 fw-bold" id="submit-id-publish">
+                <span class="fa fa-paper-plane me-1"></span> Publish Content
+              </button>
+              <button type="submit" name="submit" value="Save Draft" class="btn btn-outline-secondary px-4 py-2 fw-bold" id="submit-id-draft">
+                <span class="fa fa-save me-1"></span> Save Draft
+              </button>
+            </div>
+          </div>
+        </form>
+    		
+    		{% endif %}
+    	</div>
+    </div>
+</div>
+
+<!-- Media Browser Modal -->
+<div class="modal fade" id="mediaBrowserModal" tabindex="-1" aria-labelledby="mediaBrowserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white border-bottom-0">
+        <h5 class="modal-title" id="mediaBrowserModalLabel">Browse Server Images</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body bg-light">
+        <!-- Upload area -->
+        <div class="card mb-3 border-0 shadow-sm">
+          <div class="card-body">
+            <h6 class="card-title fw-bold mb-2">Upload New Image</h6>
+            <form id="media-upload-form" enctype="multipart/form-data">
+              <div class="input-group">
+                <input type="file" class="form-control" id="media-upload-input" accept="image/*">
+                <button class="btn btn-primary" type="submit" id="media-upload-btn">
+                  <span class="fa fa-upload me-1"></span> Upload
+                </button>
+              </div>
+              <div id="media-upload-status" class="mt-2 small d-none"></div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Search / Filter -->
+        <div class="mb-3">
+          <input type="text" class="form-control" id="media-search-input" placeholder="Search images by name...">
+        </div>
+
+        <!-- Grid of images -->
+        <div id="media-browser-loading" class="text-center py-5">
+          <div class="spinner-border text-secondary" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+        </div>
+        <div class="row g-3 d-none" id="media-browser-grid" style="max-height: 400px; overflow-y: auto;">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EasyMDE CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/easymde/dist/easymde.min.css">
+<script src="https://unpkg.com/easymde/dist/easymde.min.js"></script>
+
+<style>
+  .media-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .media-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+  }
+</style>
+
+<script>
+$(document).ready(function() {
+  let activeEditor = null;
+  const mediaModal = new bootstrap.Modal(document.getElementById('mediaBrowserModal'));
+  const mediaGrid = document.getElementById('media-browser-grid');
+  const mediaLoading = document.getElementById('media-browser-loading');
+  const searchInput = document.getElementById('media-search-input');
+  let allImages = [];
+
+  function setAlignment(editor, alignClass) {
+    const cm = editor.codemirror;
+    const cursor = cm.getCursor();
+    const lineNum = cursor.line;
+    const lineText = cm.getLine(lineNum);
+    
+    let nextLineNum = lineNum + 1;
+    let hasNextLine = nextLineNum < cm.lineCount();
+    let nextLineText = hasNextLine ? cm.getLine(nextLineNum) : "";
+    
+    function setAlignmentInText(text, alignClass) {
+      const attrRegex = /\{\s*:\s*([^}]+)\}/;
+      const match = text.match(attrRegex);
+      const alignClasses = ["text-start", "text-center", "text-end", "text-justify"];
+      
+      if (match) {
+        let attrsStr = match[1].trim();
+        let attrs = attrsStr.split(/\s+/);
+        // Remove any existing alignment classes
+        attrs = attrs.filter(attr => !alignClasses.map(c => `.${c}`).includes(attr));
+        // Add the new alignment class
+        attrs.push(`.${alignClass}`);
+        return text.replace(attrRegex, `{: ${attrs.join(' ')} }`);
+      } else {
+        return text.trim() + `\n{: .${alignClass}}`;
+      }
+    }
+
+    if (nextLineText.includes("{:")) {
+      const newLineText = setAlignmentInText(nextLineText, alignClass);
+      cm.replaceRange(newLineText, {line: nextLineNum, ch: 0}, {line: nextLineNum, ch: nextLineText.length});
+    } else {
+      const newLineText = setAlignmentInText(lineText, alignClass);
+      cm.replaceRange(newLineText, {line: lineNum, ch: 0}, {line: lineNum, ch: lineText.length});
+    }
+  }
+
+  function toggleClass(editor, className) {
+    const cm = editor.codemirror;
+    const cursor = cm.getCursor();
+    const lineNum = cursor.line;
+    const lineText = cm.getLine(lineNum);
+    
+    let nextLineNum = lineNum + 1;
+    let hasNextLine = nextLineNum < cm.lineCount();
+    let nextLineText = hasNextLine ? cm.getLine(nextLineNum) : "";
+    
+    function toggleClassInText(text, className) {
+      const attrRegex = /\{\s*:\s*([^}]+)\}/;
+      const match = text.match(attrRegex);
+      if (match) {
+        let attrsStr = match[1].trim();
+        let attrs = attrsStr.split(/\s+/);
+        let classToken = `.${className}`;
+        let index = attrs.indexOf(classToken);
+        if (index > -1) {
+          attrs.splice(index, 1);
+        } else {
+          attrs.push(classToken);
+        }
+        if (attrs.length === 0) {
+          return text.replace(attrRegex, '').trim();
+        } else {
+          return text.replace(attrRegex, `{: ${attrs.join(' ')} }`);
+        }
+      } else {
+        return text.trim() + `\n{: .${className}}`;
+      }
+    }
+
+    if (nextLineText.includes("{:")) {
+      const newLineText = toggleClassInText(nextLineText, className);
+      if (newLineText === "") {
+        cm.replaceRange("", {line: nextLineNum, ch: 0}, {line: nextLineNum + 1, ch: 0});
+      } else {
+        cm.replaceRange(newLineText, {line: nextLineNum, ch: 0}, {line: nextLineNum, ch: nextLineText.length});
+      }
+    } else {
+      const newLineText = toggleClassInText(lineText, className);
+      cm.replaceRange(newLineText, {line: lineNum, ch: 0}, {line: lineNum, ch: lineText.length});
+    }
+  }
+
+  // Initialize EasyMDE on any markdown-editor textarea
+  document.querySelectorAll('textarea.markdown-editor').forEach(function(textarea) {
+    const editor = new EasyMDE({
+      element: textarea,
+      spellChecker: false,
+      nativeSpellcheck: true,
+      status: false,
+      renderingConfig: {
+        singleLineBreaks: false
+      },
+      previewRender: function(plainText, preview) {
+        const cleanedText = plainText.replace(/\{\s*:\s*[^}]+\}/g, '');
+        if (typeof this.markdown === "function") {
+          return this.markdown(cleanedText);
+        } else if (this.parent && typeof this.parent.markdown === "function") {
+          return this.parent.markdown(cleanedText);
+        } else if (typeof marked === "function") {
+          return marked(cleanedText);
+        } else if (typeof marked === "object" && typeof marked.parse === "function") {
+          return marked.parse(cleanedText);
+        }
+        return cleanedText;
+      },
+      toolbar: [
+        "bold", "italic", "heading", "|",
+        "quote", "unordered-list", "ordered-list", "|",
+        {
+          name: "align-left",
+          action: function(editorInstance) {
+            setAlignment(editorInstance, "text-start");
+          },
+          className: "fa fa-align-left",
+          title: "Align Left",
+        },
+        {
+          name: "align-center",
+          action: function(editorInstance) {
+            setAlignment(editorInstance, "text-center");
+          },
+          className: "fa fa-align-center",
+          title: "Align Center",
+        },
+        {
+          name: "align-right",
+          action: function(editorInstance) {
+            setAlignment(editorInstance, "text-end");
+          },
+          className: "fa fa-align-right",
+          title: "Align Right",
+        },
+        {
+          name: "align-justify",
+          action: function(editorInstance) {
+            setAlignment(editorInstance, "text-justify");
+          },
+          className: "fa fa-align-justify",
+          title: "Align Justify",
+        },
+        {
+          name: "hide-paragraph",
+          action: function(editorInstance) {
+            toggleClass(editorInstance, "d-none");
+          },
+          className: "fa fa-eye-slash",
+          title: "Hide Paragraph (Teaser only)",
+        },
+        "|",
+        "link", 
+        {
+          name: "browse-media",
+          action: function(editorInstance) {
+            activeEditor = editorInstance;
+            mediaModal.show();
+            loadMediaImages();
+          },
+          className: "fa fa-image",
+          title: "Browse Server Images",
+        },
+        "|", "preview", "side-by-side", "fullscreen", "|", "guide"
+      ]
+    });
+    textarea.easymde = editor;
+  });
+
+  // Load images from server
+  function loadMediaImages() {
+    mediaLoading.classList.remove('d-none');
+    mediaGrid.classList.add('d-none');
+    
+    // Media endpoints belong to the host project's dashboard app; not available
+    // in the standalone demo — the fetch fails gracefully via .catch below.
+    fetch('')
+      .then(response => response.json())
+      .then(data => {
+        allImages = data.images || [];
+        renderImages(allImages);
+      })
+      .catch(err => {
+        console.error("Error loading images:", err);
+        mediaGrid.innerHTML = '<div class="col-12 text-center text-danger py-4">Error loading images from server.</div>';
+        mediaLoading.classList.add('d-none');
+        mediaGrid.classList.remove('d-none');
+      });
+  }
+
+  // Render images in grid
+  function renderImages(images) {
+    mediaGrid.innerHTML = '';
+    
+    if (images.length === 0) {
+      mediaGrid.innerHTML = '<div class="col-12 text-center py-5 text-muted">No images found.</div>';
+    } else {
+      images.forEach(img => {
+        const col = document.createElement('div');
+        col.className = 'col-6 col-md-3 text-center';
+        
+        let dispName = img.name;
+        if (dispName.length > 20) {
+          dispName = dispName.substring(0, 17) + '...';
+        }
+        
+        col.innerHTML = `
+          <div class="card h-100 border-0 shadow-sm position-relative media-card" style="cursor: pointer;">
+            <div class="ratio ratio-1x1 bg-light rounded overflow-hidden">
+              <img src="${img.url}" class="card-img-top object-fit-cover" alt="${img.name}" style="object-fit: cover; height: 100%;">
+            </div>
+            <div class="card-body p-2">
+              <p class="card-text small mb-0 text-truncate" title="${img.name}">${dispName}</p>
+            </div>
+          </div>
+        `;
+        
+        col.querySelector('.media-card').addEventListener('click', function() {
+          selectImage(img.url, img.name);
+        });
+        
+        mediaGrid.appendChild(col);
+      });
+    }
+    
+    mediaLoading.classList.add('d-none');
+    mediaGrid.classList.remove('d-none');
+  }
+
+  // Handle image selection
+  function selectImage(url, altName) {
+    if (activeEditor) {
+      const pos = activeEditor.codemirror.getCursor();
+      const imageMarkdown = `![${altName}](${url})`;
+      activeEditor.codemirror.replaceRange(imageMarkdown, pos);
+      mediaModal.hide();
+    }
+  }
+
+  // Search filter
+  searchInput.addEventListener('input', function(e) {
+    const query = e.target.value.toLowerCase();
+    const filtered = allImages.filter(img => img.name.toLowerCase().includes(query));
+    renderImages(filtered);
+  });
+
+  // Handle file upload
+  const uploadForm = document.getElementById('media-upload-form');
+  const uploadInput = document.getElementById('media-upload-input');
+  const uploadStatus = document.getElementById('media-upload-status');
+  const uploadBtn = document.getElementById('media-upload-btn');
+
+  uploadForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const file = uploadInput.files[0];
+    if (!file) return;
+
+    uploadStatus.classList.remove('d-none', 'text-success', 'text-danger');
+    uploadStatus.classList.add('text-secondary');
+    uploadStatus.textContent = 'Uploading...';
+    uploadBtn.disabled = true;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch('', {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'X-CSRFToken': csrfToken
+      }
+    })
+      .then(response => {
+        if (!response.ok) throw new Error('Upload failed');
+        return response.json();
+      })
+      .then(data => {
+        uploadStatus.className = 'mt-2 small text-success';
+        uploadStatus.textContent = 'Uploaded successfully!';
+        uploadInput.value = '';
+        uploadBtn.disabled = false;
+        
+        loadMediaImages();
+        
+        setTimeout(() => {
+          selectImage(data.url, data.name);
+        }, 500);
+      })
+      .catch(err => {
+        console.error("Upload error:", err);
+        uploadStatus.className = 'mt-2 small text-danger';
+        uploadStatus.textContent = 'Error uploading image.';
+        uploadBtn.disabled = false;
+      });
+  });
+});
+</script>
+{% endblock %}
+{% block site-head %}
+  {% include "dashboard/admin_navbar.html" %}
+{% endblock %}
+{% block section_menu %}
+
+{% endblock %}

@@ -1,28 +1,34 @@
 """demo URL Configuration
 
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/2.0/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
+The blogging plugin is mounted both at the project root and under /blog/,
+mirroring the host project's layout. All plugin routes live under the
+``blogging`` namespace.
 """
-from django.contrib import admin
-from django.urls import path, include
-
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib import admin
+from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.sitemaps.views import sitemap
+from django.urls import include, path
+
+from blogging.sitemaps import BlogParentSitemap, BlogSitemap
+
+sitemaps = {
+    'blog': BlogSitemap,
+    'sections': BlogParentSitemap,
+}
 
 urlpatterns = [
-    #path('',include('blogging.urls', namespace="blogging"), name='blogging'),
-    path('blogging/',
-         include('blogging.urls', namespace="blogging"), name='blogging'),
-    path('rest/', include('demo.rest.urls'), name="demo"),
     path('admin/', admin.site.urls),
-]+ static(settings.MEDIA_URL, document_root = settings.MEDIA_ROOT)
+    path('accounts/login/', LoginView.as_view(), name='login'),
+    path('accounts/logout/', LogoutView.as_view(), name='logout'),
+    path('rest/', include('demo.rest.urls')),
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemaps'),
+    path('blog/', include('blogging.urls', namespace='blogging')),
+    path('', include('blogging.urls', namespace='blogging')),
+]
+
+# Serve media files during development.
+# This is only needed when using runserver.
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
