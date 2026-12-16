@@ -59,6 +59,7 @@ class Meta(object):
         self.image = kwargs.get('image')
         self.author = kwargs.get('author')
         self.date_time = kwargs.get('date_time')
+        self.modified_time = kwargs.get('modified_time')
         self.section = kwargs.get('section')
         self.object_type = kwargs.get('object_type', settings.SITE_TYPE)
         self.site_name = kwargs.get('site_name', settings.SITE_NAME)
@@ -69,6 +70,58 @@ class Meta(object):
         self.publisher_google_id = kwargs.get('pub_google_id', settings.PUBLISHER_GOOGLE_ID)
         self.fb_app_id = kwargs.get('fb_app_id', settings.FB_APP_ID)
         self.feed_list = kwargs.get('feed_list', None)
+        self.robots = kwargs.get('robots', 'index, follow')
+        self.image_alt = kwargs.get('image_alt') or self.title
+        self.twitter_card = kwargs.get('twitter_card')
+        self._canonical_url = None
+        if kwargs.get('canonical_url'):
+            self.canonical_url = kwargs.get('canonical_url')
+
+    @property
+    def canonical_url(self):
+        return self._canonical_url or self.url
+
+    @canonical_url.setter
+    def canonical_url(self, value):
+        self._canonical_url = self.get_full_url(value)
+
+    def get_twitter_card(self):
+        if self.twitter_card:
+            return self.twitter_card
+        return 'summary_large_image' if self.image else 'summary'
+
+    def to_json_ld(self):
+        if not self.title and not self.description:
+            return None
+        is_article = str(self.object_type or '').lower() == 'article'
+        data = {
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting' if is_article else 'WebPage',
+        }
+        if self.title:
+            data['headline' if is_article else 'name'] = self.title
+        if self.description:
+            data['description'] = self.description
+        if self.canonical_url:
+            data['url'] = self.canonical_url
+            if is_article:
+                data['mainEntityOfPage'] = {'@type': 'WebPage', '@id': self.canonical_url}
+        if self.image:
+            data['image'] = [self.image]
+        if self.date_time:
+            data['datePublished'] = str(self.date_time)
+        if self.modified_time:
+            data['dateModified'] = str(self.modified_time)
+        if self.author:
+            author_name = (
+                getattr(self.author, 'get_full_name', lambda: '')()
+                or getattr(self.author, 'username', None)
+                or str(self.author)
+            )
+            data['author'] = {'@type': 'Person', 'name': author_name}
+        if self.site_name:
+            data['publisher'] = {'@type': 'Organization', 'name': self.site_name}
+        return data
         
     def get_domain(self):
         if self.use_sites:

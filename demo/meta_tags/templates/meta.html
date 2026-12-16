@@ -4,36 +4,30 @@
 {% autoescape off %}
 {% if meta.description %}{% meta_tags 'description' meta.description %}{% endif %}
 {% if meta.keywords %}{% meta_tag_list 'keywords' meta.keywords %}{% endif %}
-{% if meta.publisher_google_id %}{% meta_rel_tags 'publisher' meta.publisher_google_id %}{% endif %}
-{% if meta.author %}{% meta_rel_tags 'author' meta.get_author_google_id %}{% endif %}
+{% if meta.robots %}{% meta_tags 'robots' meta.robots %}{% endif %}
+{% if meta.canonical_url %}{% meta_rel_tags 'canonical' meta.canonical_url %}{% endif %}
 
 {% if meta.use_og %}
-{% if meta.fb_app_id %}{% og_prop 'fb:app_id' meta.fb_app_id %}{% endif %}
-{% if meta.publisher_fb_id %}{% generic_prop 'article' 'publisher' meta.publisher_fb_id %}{% endif %}
-{% if meta.site_name %}{% og_prop 'site_name'  meta.site_name %}{% endif %}
+{% if meta.site_name %}{% og_prop 'site_name' meta.site_name %}{% endif %}
 {% if meta.object_type %}{% og_prop 'type' meta.object_type %}{% endif %}
 {% if meta.title %}{% og_prop 'title' meta.title %}{% endif %}
 {% if meta.url %}{% og_prop 'url' meta.url %}{% endif %}
 {% if meta.description %}{% og_prop 'description' meta.description %}{% endif %}
 {% if meta.image %}{% og_prop 'image' meta.image %}{% endif %}
-{% if meta.author %}{% generic_prop 'article' 'author' meta.get_author_fb_id %}{% endif %}
+{% if meta.image and meta.image_alt %}{% og_prop 'image:alt' meta.image_alt %}{% endif %}
 {% if meta.date_time %}{% generic_prop 'article' 'published_time' meta.date_time %}{% endif %}
+{% if meta.modified_time %}{% generic_prop 'article' 'modified_time' meta.modified_time %}{% endif %}
 {% if meta.section %}{% generic_prop 'article' 'section' meta.section %}{% endif %}
 {% if meta.tag %}{% generic_prop_list 'article' 'tag' meta.keywords %}{% endif %}
 {% endif %}
 
 {% if meta.use_twitter %}
+{% twitter_prop 'card' meta.get_twitter_card %}
 {% if meta.title %}{% twitter_prop 'title' meta.title %}{% endif %}
 {% if meta.url %}{% twitter_prop 'url' meta.url %}{% endif %}
 {% if meta.description %}{% twitter_prop 'description' meta.description %}{% endif %}
 {% if meta.image %}{% twitter_prop 'image' meta.image %}{% endif %}
-{% endif %}
-
-{% if meta.use_googleplus %}
-{% if meta.title %}{% googleplus_prop 'name' meta.title %}{% endif %}
-{% if meta.url %}{% googleplus_prop 'url' meta.url %}{% endif %}
-{% if meta.description %}{% googleplus_prop 'description' meta.description %}{% endif %}
-{% if meta.image %}{% googleplus_prop 'image' meta.image %}{% endif %}
+{% if meta.image and meta.image_alt %}{% twitter_prop 'image:alt' meta.image_alt %}{% endif %}
 {% endif %}
 
 {% if meta.feed_list %}
@@ -42,5 +36,6 @@
 {% endfor %}
 {% endif %}
 
-{% endautoescape%}
+{% json_ld_script meta %}
+{% endautoescape %}
 {% endif %}

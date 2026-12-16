@@ -139,13 +139,15 @@ class FieldTypeForm(forms.Form):
 	field_name = forms.CharField(widget=forms.TextInput(attrs={
     													 'class':"form-control",
     													 'placeholder':'Field Name'}),
-    											   		required=True)
-	field_type = forms.ChoiceField(widget = forms.Select(attrs={'class':"form-control"}),choices=CUSTOM_FIELD_TYPE)
+    											   		required=False)
+	field_type = forms.ChoiceField(widget = forms.Select(attrs={'class':"form-control"}),choices=CUSTOM_FIELD_TYPE, required=False)
 
 	def clean_field_name(self):
 		logger.debug("clean_field_name called")
-		data = slugify_name(self.cleaned_data['field_name'])
-		return data
+		raw = self.cleaned_data.get('field_name', '').strip()
+		if not raw:
+			return ''
+		return slugify_name(raw)
 
 
 class FormsetHelper(FormHelper):

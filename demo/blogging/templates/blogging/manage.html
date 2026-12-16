@@ -57,12 +57,12 @@
                 </div>
                 <div class="col-md-3">
                     <button type="submit" name="Submit" class="btn btn-primary w-100" id="save_actions">
-                        <i class="fa fa-save me-1"></i> Save
+                        <i class="bi bi-save me-1"></i> Save
                     </button>
                 </div>
                 <div class="col-md-4">
                     <div class="input-group">
-                        <span class="input-group-text"><i class="fa fa-filter me-1"></i> Sort</span>
+                        <span class="input-group-text"><i class="bi bi-funnel me-1"></i> Sort</span>
                         <select class="form-select" id="sort" name="sort" onchange="const urlParams = new URLSearchParams(window.location.search); urlParams.set('sort', this.value); urlParams.delete('page'); window.location.search = urlParams.toString();">
                             <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Recency (Newest First)</option>
                             <option value="oldest" {% if current_sort == 'oldest' %}selected{% endif %}>Recency (Oldest First)</option>
@@ -100,9 +100,9 @@
                             {% endif%}
                         </td>
                         <td>{% if el.published_flag %}
-                            <span class="fa fa-check" aria-hidden="true" style="color:green;"></span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill me-1"></i>Published</span>
                             {% else %}
-                            <span class="fa fa-times" style="color:red" aria-hidden="true"></span>
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle"><i class="bi bi-x-circle me-1"></i>Draft</span>
                             {% endif %}
                         </td>
                     </tr>

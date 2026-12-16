@@ -8,6 +8,7 @@ import datetime
 import traceback
 import os
 
+from django.core.cache import cache
 from django.template import RequestContext, loader
 from django.shortcuts import render
 from django.http import HttpResponseRedirect, Http404, HttpResponseBadRequest, JsonResponse, HttpResponse
@@ -104,6 +105,16 @@ class ContentTypeView(BloggingBaseView):
 		return render(request, "blogging/content_type.html", {'form': form})
 
 
+def _content_page_title(content_type_obj, is_edit=False):
+	raw = str(getattr(content_type_obj, 'content_type', '') or '').strip()
+	is_default = raw.lower().startswith('default') and len(raw) > len('default')
+	label = raw[len('default'):] if is_default else raw
+	label = label.replace('_', ' ').replace('-', ' ').strip().title() or 'Content'
+	if is_edit:
+		return f"Edit {label}"
+	return f"Create New {label}" if is_default else f"Create {label}"
+
+
 @method_decorator(login_required, name='dispatch')
 @method_decorator(group_required('Administrator', 'Editor', 'Author'), name='dispatch')
 class NewPostView(BloggingBaseView):
@@ -118,7 +129,7 @@ class NewPostView(BloggingBaseView):
 		form_class = find_class('blogging.custom.' + content_info_obj.__str__().lower(), str(content_info_obj).capitalize() + 'Form')
 		initial = {'pid_count': '0'}
 		post_form = form_class(reverse('blogging:create-post'), initial=initial)
-		context = {'form': post_form}
+		context = {'form': post_form, 'page_title': _content_page_title(content_info_obj, is_edit=False)}
 		return render(request, "blogging/create_page.html", context)
 
 	def post(self, request, *args, **kwargs):
@@ -173,9 +184,10 @@ class NewPostView(BloggingBaseView):
 					blog.tags.add(*post_form.cleaned_data['tags'])
 
 			del request.session['content_info_id']
+			cache.clear()
 			return HttpResponseRedirect(blog.get_absolute_url())
 
-		context = {'form': post_form}
+		context = {'form': post_form, 'page_title': _content_page_title(content_info_obj, is_edit=False)}
 		return render(request, "blogging/create_page.html", context)
 
 
@@ -191,7 +203,7 @@ class EditPostView(BloggingBaseView):
 			request.session['content_info_id'] = blog.content_type.id
 			wrapper_form_class = find_class('blogging.custom.' + blog.content_type.__str__().lower(), str(blog.content_type).capitalize() + 'Form')
 			post_form = wrapper_form_class(reverse('blogging:edit-post', args=(post_id,)), instance=blog)
-			context = {'form': post_form}
+			context = {'form': post_form, 'page_title': _content_page_title(blog.content_type, is_edit=True)}
 			return render(request, "blogging/create_page.html", context)
 		except BlogContent.DoesNotExist:
 			raise Http404
@@ -234,9 +246,10 @@ class EditPostView(BloggingBaseView):
 					blog.save()
 					blog.tags.set(tags=list(post_form.cleaned_data['tags']))
 
+				cache.clear()
 				return HttpResponseRedirect(blog.get_absolute_url())
 
-			context = {'form': post_form}
+			context = {'form': post_form, 'page_title': _content_page_title(blog.content_type, is_edit=True)}
 			return render(request, "blogging/create_page.html", context)
 		except BlogContent.DoesNotExist:
 			raise Http404
@@ -253,7 +266,7 @@ class EditSectionView(BloggingBaseView):
 			section = BlogParent.objects.get(pk=section_id)
 			wrapper_form_class = find_class('blogging.custom.' + section.content_type.__str__().lower(), str(section.content_type).capitalize() + 'Form')
 			post_form = wrapper_form_class(reverse('blogging:edit-section', args=(section_id,)), instance=section)
-			context = {'form': post_form}
+			context = {'form': post_form, 'page_title': _content_page_title(section.content_type, is_edit=True)}
 			return render(request, "blogging/create_page.html", context)
 		except BlogParent.DoesNotExist:
 			raise Http404
@@ -285,9 +298,10 @@ class EditSectionView(BloggingBaseView):
 				else:
 					section.save()
 
+				cache.clear()
 				return HttpResponseRedirect(section.get_absolute_url())
 
-			context = {'form': post_form}
+			context = {'form': post_form, 'page_title': _content_page_title(section.content_type, is_edit=True)}
 			return render(request, "blogging/create_page.html", context)
 		except BlogParent.DoesNotExist:
 			raise Http404
@@ -330,7 +344,10 @@ class AddNewModelView(BloggingBaseView):
 				try:
 					form_dict = {}
 					for form in form2:
-						form_dict[form.cleaned_data['field_name']] = form.cleaned_data['field_type']
+						fname = form.cleaned_data.get('field_name')
+						ftype = form.cleaned_data.get('field_type')
+						if fname and ftype:
+							form_dict[fname] = ftype
 					
 					from blogging.create_class import CreateTemplate
 					template_object = CreateTemplate(slugify_name(form1.cleaned_data['content_type']), form_dict, form1.cleaned_data['is_leaf'])
@@ -346,8 +363,16 @@ class AddNewModelView(BloggingBaseView):
 					new_obj = None
 
 				if new_obj:
-					return HttpResponse('<script type="text/javascript">opener.dismissAddAnotherPopup(window, "%s", "%s");</script>' % \
-									(escape(new_obj._get_pk_val()), escape(new_obj)))
+					redirect_url = reverse('blogging:content-type')
+					return HttpResponse(
+						'<script type="text/javascript">'
+						'if (window.opener && typeof window.opener.dismissAddAnotherPopup === "function") {'
+						'  window.opener.dismissAddAnotherPopup(window, "%s", "%s");'
+						'} else {'
+						'  window.location.href = "%s";'
+						'}'
+						'</script>' % (escape(new_obj._get_pk_val()), escape(new_obj), redirect_url)
+					)
 				
 			page_context = {'form1': form1, 'formset': form2, 'field': normal_model_name}
 			return render(request, 'blogging/includes/add_content_type.html', page_context)
@@ -923,6 +948,7 @@ class ManageView(BloggingBaseView):
 			elif action == 'Delete':
 				for obj in objs:
 					obj.delete()
+			cache.clear()
 		return self._handle_manage(request)
 
 	def _handle_manage(self, request):

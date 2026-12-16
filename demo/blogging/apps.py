@@ -18,10 +18,14 @@ class BloggingConfig(AppConfig):
         def create_defaults(sender, **kwargs):
             try:
                 BlogContentType = apps.get_model('blogging', 'BlogContentType')
-                if not BlogContentType.objects.filter(content_type='defaultsection').exists():
-                    BlogContentType.objects.create(content_type='defaultsection', is_leaf=False)
-                if not BlogContentType.objects.filter(content_type='defaultblog').exists():
-                    BlogContentType.objects.create(content_type='defaultblog', is_leaf=True)
+                for ct_name, is_leaf in (('defaultsection', False), ('defaultblog', True)):
+                    ct_obj, created = BlogContentType.objects.get_or_create(
+                        content_type=ct_name,
+                        defaults={'is_leaf': is_leaf, 'fields_schema': {'content': 'TextField'}},
+                    )
+                    if not created and not ct_obj.fields_schema:
+                        ct_obj.fields_schema = {'content': 'TextField'}
+                        ct_obj.save(update_fields=['fields_schema'])
                 # Seed the 'Orphan' root section idempotently for posts created without a section.
                 BlogParent = apps.get_model('blogging', 'BlogParent')
                 if not BlogParent.objects.filter(title='Orphan').exists():

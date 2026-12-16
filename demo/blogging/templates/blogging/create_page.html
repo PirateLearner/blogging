@@ -1,9 +1,8 @@
 {% extends "blogging/base.html" %}
 {% load static %}
 {% block extra_script %}
-<link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}admin/css/forms.css"/>
-<link rel="stylesheet" type="text/css" href="{{ STATIC_URL }}admin/css/widgets.css"/>
-<script type="text/javascript" src="{{ STATIC_URL }}js/mathjax.js"></script>
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/forms.css' %}"/>
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/widgets.css' %}"/>
 <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=TeX-MML-AM_CHTML"></script>
 <script>
   MathJax.Ajax.config.path["mhchem"] = "https://cdnjs.cloudflare.com/ajax/libs/mathjax-mhchem/3.3.2";
@@ -33,6 +32,7 @@
 
 {{ form.media }}
 
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
   $(document).ready(function() {
       if ($('.select2-tags').length) {
@@ -83,13 +83,14 @@
 {% block styles %}
 <link href="{% static "css/dashboard/style.css" %}" rel="stylesheet">
 <link href="{% static "css/dashboard.css" %}" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 {% endblock %}
 {% block container-open %}
 {% endblock %}
 {% block container-close %}
 {% endblock %}
 {% block title %}
-Create Content - Phase-2
+{{ page_title|default:"Create Content" }}
 {% endblock %}
 
 
@@ -99,6 +100,7 @@ Create Content - Phase-2
 	    {% include 'dashboard/leftbar.html' with active="create" %}
 
     	<div id="page-content-wrapper" class="col-md-10 dashboard-panel">
+    		<h2 class="mb-4 pb-2 border-bottom">{{ page_title|default:"Create Content" }}</h2>
     		{% if success %}
     		
     		<h1> Save Success! Thank You For Time. </h1> 

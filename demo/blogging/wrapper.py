@@ -64,7 +64,10 @@ def get_dynamic_form_class(content_type_obj):
     name = content_type_obj.content_type
 
     form_fields = {
-        'title': forms.CharField(max_length=100),
+        'title': forms.CharField(
+            max_length=100,
+            widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Enter title...'}),
+        ),
         'pid_count': forms.IntegerField(required=False, widget=forms.HiddenInput()),
     }
 
