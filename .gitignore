@@ -56,5 +56,8 @@ target/
 .project
 .pydevproject
 .settings
+.venv/
+venv/
+db.sqlite3
 */db.sqlite3
-demo/blogging/custom/*
+blogging/custom/*

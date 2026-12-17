@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pi-blogging"
+version = "1.0.0"
+description = "Reusable Django blogging plugin with sections, markdown, RSS, sitemaps, and optional REST APIs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "Django>=4.2",
+    "pi-metatags>=1.0.0,<2.0.0",
+    "django-mptt>=0.16",
+    "django-taggit>=5.0",
+    "django-crispy-forms>=2.1",
+    "crispy-bootstrap5>=2024.2",
+    "markdown>=3.5",
+    "markdownify>=0.12",
+    "beautifulsoup4>=4.12",
+    "html5lib>=1.1",
+    "django-classy-tags>=4.0",
+]
+classifiers = [
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+]
+
+[tool.setuptools.packages.find]
+include = ["blogging*"]
+exclude = ["blogging.tests*", "demo*"]
+
+[tool.setuptools.package-data]
+blogging = ["templates/**/*", "static/**/*", "migrations/**/*", "fixtures/**/*", "templatetags/**/*"]
+
+[tool.setuptools.exclude-package-data]
+blogging = ["**/__pycache__/*", "*.pyc", "*.pyo"]

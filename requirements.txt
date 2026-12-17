@@ -1,6 +1,7 @@
 # Standalone blogging plugin — ported from the aestheticBlasphemy project.
 # Pins mirror the source project's requirements_versioned.txt (verified on Django 6.1).
 Django==6.1
+pi-metatags>=1.0.0,<2.0.0
 djangorestframework==3.18.0
 django-mptt==0.18.0
 django-taggit==6.1.0
